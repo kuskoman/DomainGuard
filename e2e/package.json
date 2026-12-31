@@ -1,0 +1,17 @@
+{
+  "name": "domainguard-e2e",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "lint": "prettier --check . && tsc"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3"
+  }
+}

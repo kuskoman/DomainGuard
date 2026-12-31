@@ -50,5 +50,6 @@ cd backend && yarn build && yarn admin:grant user@example.com
 | Unit | `yarn test` in `backend` or `frontend` | |
 | API with a real database | `yarn test:e2e` in `backend` | PostgreSQL, Redis |
 | Frontend in a browser, mocked API | `yarn test:browser` in `frontend` | |
+| Whole application in a browser | `yarn test` in `e2e` | PostgreSQL, Redis |
 
 Tests use separate databases, so development data is not affected.
