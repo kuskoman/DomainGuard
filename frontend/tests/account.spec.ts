@@ -60,3 +60,14 @@ test("account can be deleted only with a valid password", async ({ page }) => {
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible();
 });
+
+test("profile cannot be edited before it is loaded", async ({ page, api }) => {
+  let finishLoading = () => {};
+  api.delays["GET /users/me"] = new Promise((resolve) => (finishLoading = resolve));
+  await page.reload();
+  await expect(page.getByLabel("New password")).toBeVisible();
+  await expect(page.getByLabel("First name")).toBeHidden();
+
+  finishLoading();
+  await expect(page.getByLabel("First name")).toHaveValue("Jan");
+});

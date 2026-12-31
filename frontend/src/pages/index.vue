@@ -28,8 +28,8 @@ const examples = [
   <section class="intro">
     <h1>Know when your domains and certificates run out</h1>
     <p>
-      Add a domain once. DomainGuard finds its SSL certificates, checks them every two hours and warns you a week before
-      anything expires.
+      Add a domain once. DomainGuard finds its SSL certificates, checks them every two hours and warns you 30 days
+      before a domain expires, and 7 days before a certificate does.
     </p>
     <div class="actions">
       <BaseButton v-if="userStore.isLoggedIn" to="/domains">Open your domains</BaseButton>

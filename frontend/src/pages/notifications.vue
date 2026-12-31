@@ -30,7 +30,9 @@ const { run } = useRequest();
       </BaseButton>
     </li>
   </ul>
-  <p v-else>Nothing here. You will be notified a week before a domain or a certificate expires.</p>
+  <p v-else>
+    Nothing here. You will be notified 30 days before a domain expires, and 7 days before a certificate does.
+  </p>
 </template>
 
 <style lang="scss" scoped>

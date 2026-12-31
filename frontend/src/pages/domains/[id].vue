@@ -3,7 +3,7 @@ import { computed, onMounted, ref, useTemplateRef } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { apiClient } from "@/api/client";
 import { getErrorStatus } from "@/api/errors";
-import type { DomainDetails } from "@/api/interfaces/domains.responses";
+import type { DomainDetails, SslCertificate } from "@/api/interfaces/domains.responses";
 import ExpiryList from "@/components/expiry/ExpiryList.vue";
 import ExpirySummary from "@/components/expiry/ExpirySummary.vue";
 import BaseButton from "@/components/ui/BaseButton.vue";
@@ -73,9 +73,19 @@ const remove = async () => {
   }
 };
 
+const matching = computed(() => {
+  const query = search.value.trim().toLowerCase();
+  return (domain.value?.sslCertificates ?? []).filter(({ hostname }) => hostname.includes(query));
+});
+
+/** crt.sh returns also old and internal hostnames, which usually do not respond */
+const isUnknown = ({ expirationDate, lastCheckedAt }: SslCertificate) => !expirationDate && !!lastCheckedAt;
+const unknownCount = computed(() => matching.value.filter(isUnknown).length);
+const areUnknownVisible = ref(false);
+
 const certificates = computed(() =>
-  (domain.value?.sslCertificates ?? [])
-    .filter(({ hostname }) => hostname.includes(search.value.trim().toLowerCase()))
+  matching.value
+    .filter((certificate) => areUnknownVisible.value || !isUnknown(certificate))
     .map(({ hostname, lastError, ...certificate }) => ({
       ...certificate,
       name: hostname,
@@ -83,6 +93,11 @@ const certificates = computed(() =>
       to: `/certificates/${certificate.id}`,
     }))
 );
+
+const toggleLabel = computed(() => {
+  const action = areUnknownVisible.value ? "Hide" : "Show";
+  return `${action} ${unknownCount.value} ${unknownCount.value === 1 ? "hostname" : "hostnames"} without a certificate`;
+});
 </script>
 
 <template>
@@ -111,8 +126,12 @@ const certificates = computed(() =>
         type="search"
       />
       <ExpiryList v-if="certificates.length" :items="certificates" label="SSL certificates" />
-      <p v-else-if="search">No hostname contains “{{ search }}”.</p>
+      <p v-else-if="search && !unknownCount">No hostname contains “{{ search }}”.</p>
+      <p v-else-if="unknownCount">None of the hostnames responded with a certificate.</p>
       <p v-else>Looking for certificates…</p>
+      <BaseButton v-if="unknownCount" class="toggle" variant="quiet" @click="areUnknownVisible = !areUnknownVisible">
+        {{ toggleLabel }}
+      </BaseButton>
     </section>
 
     <ConfirmDialog
@@ -141,5 +160,9 @@ section {
 
 .search {
   max-width: 24rem;
+}
+
+.toggle {
+  justify-self: start;
 }
 </style>

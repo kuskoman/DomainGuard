@@ -65,26 +65,41 @@ test.describe("adding", () => {
 });
 
 test.describe("details", () => {
-  test("list certificates with failed checks", async ({ page, api }) => {
+  test("hide hostnames without a certificate until they are requested", async ({ page, api }) => {
     api.domains = [
       createDomain("example.com", 100, [
         createCertificate("example.com", 60),
         createCertificate("internal.example.com", null, "Hostname not found"),
+        createCertificate("old.example.com", null, "Connection refused"),
         createCertificate("shop.example.com", 2),
+        // the last check failed, but the date is known
+        createCertificate("temporary.example.com", 80, "Connection timed out"),
+        { ...createCertificate("new.example.com", null), lastCheckedAt: null },
       ]),
     ];
     await page.goto("/domains");
     await page.getByRole("link", { name: "example.com" }).click();
 
-    await expect(page.getByRole("heading", { name: "example.com" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "SSL certificates" }).getByRole("listitem")).toHaveText([
-      /shop\.example\.com.*2 days/,
-      /example\.com.*60 days/,
-      /internal\.example\.com.*Unknown.*Hostname not found/,
-    ]);
+    const rows = page.getByRole("list", { name: "SSL certificates" }).getByRole("listitem");
+    const visible = [/shop\..*2 days/, /example\.com.*60 days/, /temporary\..*80 days/, /new\./];
+    await expect(rows).toHaveText(visible);
+
+    await page.getByRole("button", { name: "Show 2 hostnames without a certificate" }).click();
+    await expect(rows).toHaveCount(6);
+    await expect(rows.filter({ hasText: "internal.example.com" })).toContainText("Hostname not found");
+    await page.getByRole("button", { name: "Hide 2 hostnames without a certificate" }).click();
+    await expect(rows).toHaveText(visible);
 
     await page.getByRole("link", { name: "shop.example.com" }).click();
     await expect(page.getByRole("heading", { name: "shop.example.com" })).toBeVisible();
+  });
+
+  test("explain that no hostname has a certificate", async ({ page, api }) => {
+    api.domains = [createDomain("example.com", 100, [createCertificate("example.com", null, "Hostname not found")])];
+    await page.goto("/domains/domain-example.com");
+    await expect(page.getByText("None of the hostnames responded with a certificate.")).toBeVisible();
+    await page.getByRole("button", { name: "Show 1 hostname without a certificate" }).click();
+    await expect(page.getByRole("listitem")).toContainText("Hostname not found");
   });
 
   test("allow to find a hostname in a long list", async ({ page, api }) => {

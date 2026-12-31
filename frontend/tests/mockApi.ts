@@ -69,6 +69,8 @@ export class MockApi {
   isSessionValid = true;
   /** Responses that replace default ones, e.g. { "POST /domains": { status: 400 } } */
   overrides: Record<string, MockedResponse> = {};
+  /** Delays responses to these requests until the promise is resolved */
+  delays: Record<string, Promise<void>> = {};
   requests: { name: string; body: unknown }[] = [];
 
   async install(page: Page) {
@@ -94,6 +96,8 @@ export class MockApi {
     const name = `${request.method()} ${path}`;
     const body = request.postDataJSON();
     this.requests.push({ name, body });
+
+    await this.delays[name];
 
     const isPublic = ["POST /auth/login", "POST /users/register"].includes(name);
     const isAuthorized = isPublic || (this.isSessionValid && request.headers().authorization === `Bearer ${TOKEN}`);

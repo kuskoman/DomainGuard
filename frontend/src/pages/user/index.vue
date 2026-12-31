@@ -16,7 +16,8 @@ const sessionsList = useTemplateRef("sessionsList");
   <PageHeader title="Account">
     <p>{{ userStore.details?.email }}</p>
   </PageHeader>
-  <AccountSection title="Profile"><ProfileForm /></AccountSection>
+  <!-- data loaded later would overwrite values typed by the user -->
+  <AccountSection v-if="userStore.details" title="Profile"><ProfileForm /></AccountSection>
   <AccountSection title="Password"><PasswordForm @changed="sessionsList?.fetchSessions()" /></AccountSection>
   <AccountSection title="Where you are logged in"><SessionsList ref="sessionsList" /></AccountSection>
   <AccountSection title="Delete account"><DeleteAccount /></AccountSection>
