@@ -93,6 +93,7 @@ describe(DomainsRepository.name, () => {
       expect(result).toEqual([testDomain]);
       expect(mockDbService.domain.findMany).toHaveBeenCalledWith({
         where: { user: { id: input.userId } },
+        include: { sslCertificates: { select: { hostname: true, expirationDate: true, lastCheckedAt: true } } },
       });
     });
   });

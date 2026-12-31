@@ -46,6 +46,10 @@ export class DomainsRepository {
       where: {
         user: { id: userId },
       },
+      // there can be hundreds of certificates, so only data needed for statistics is returned
+      include: {
+        sslCertificates: { select: { hostname: true, expirationDate: true, lastCheckedAt: true } },
+      },
     });
   }
 

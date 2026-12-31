@@ -85,6 +85,17 @@ describe('Domains (e2e)', () => {
     });
   });
 
+  it('should return certificates on the list of domains', async () => {
+    const { id, name } = await createDomain(app, user);
+    await waitForRefreshedDomain(app, user, id);
+    const { body } = await request(app.getHttpServer()).get('/api/domains').set(user.auth).expect(200);
+    expect(body[0].sslCertificates).toContainEqual({
+      hostname: name,
+      expirationDate: expect.any(String),
+      lastCheckedAt: expect.any(String),
+    });
+  });
+
   describe('/api/domains/:id (GET)', () => {
     it('should not return a domain of another user', async () => {
       const otherUser = await registerUser(app);
