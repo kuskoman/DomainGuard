@@ -86,6 +86,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/user/forgot-password': RouteRecordInfo<
+      '/user/forgot-password',
+      '/user/forgot-password',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/user/login': RouteRecordInfo<
       '/user/login',
       '/user/login',
@@ -96,6 +103,20 @@ declare module 'vue-router/auto-routes' {
     '/user/register': RouteRecordInfo<
       '/user/register',
       '/user/register',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/user/reset-password': RouteRecordInfo<
+      '/user/reset-password',
+      '/user/reset-password',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/user/verify-email': RouteRecordInfo<
+      '/user/verify-email',
+      '/user/verify-email',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -167,6 +188,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/user/forgot-password.vue': {
+      routes:
+        | '/user/forgot-password'
+      views:
+        | never
+    }
     'src/pages/user/login.vue': {
       routes:
         | '/user/login'
@@ -176,6 +203,18 @@ declare module 'vue-router/auto-routes' {
     'src/pages/user/register.vue': {
       routes:
         | '/user/register'
+      views:
+        | never
+    }
+    'src/pages/user/reset-password.vue': {
+      routes:
+        | '/user/reset-password'
+      views:
+        | never
+    }
+    'src/pages/user/verify-email.vue': {
+      routes:
+        | '/user/verify-email'
       views:
         | never
     }

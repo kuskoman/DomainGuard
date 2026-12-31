@@ -61,6 +61,26 @@
   }
 }
 
+/// Input next to a button, which is aligned with it below the label
+@mixin inline-form {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) auto;
+  gap: space(2);
+  justify-content: start;
+
+  .button {
+    margin-top: 1.75rem;
+  }
+}
+
+/// Narrow form in the middle of the page
+@mixin page-form {
+  display: grid;
+  gap: space(5);
+  max-width: 24rem;
+  margin: space(6) auto 0;
+}
+
 /// Text color of an expiry status set as [data-status]
 @mixin status-text {
   &[data-status="soon"] {

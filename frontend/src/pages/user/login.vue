@@ -21,6 +21,7 @@ const logIn = async (credentials: { email: string; password: string }) => {
     password-autocomplete="current-password"
     :authenticate="logIn"
   >
+    <template #help><RouterLink to="/user/forgot-password">Forgot your password?</RouterLink></template>
     No account yet? <RouterLink to="/user/register">Sign up</RouterLink>
   </AuthForm>
 </template>

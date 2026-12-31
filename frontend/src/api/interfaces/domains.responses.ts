@@ -5,6 +5,10 @@ export interface Domain {
   expirationDate: string | null;
   renewalDate: string | null;
   lastCheckedAt: string | null;
+  /** Value of the TXT record that proves ownership */
+  verificationToken: string;
+  /** The domain is not checked until its ownership is verified */
+  isVerificationPending: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -19,6 +23,8 @@ export interface SslCertificate {
   expirationDate: string | null;
   lastCheckedAt: string | null;
   lastError: string | null;
+  /** Added by the user, and not found automatically */
+  isManual: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { RouterView } from "vue-router";
 import AppHeader from "@/components/layout/AppHeader.vue";
+import EmailVerificationBanner from "@/components/account/EmailVerificationBanner.vue";
 import AlertsBar from "@/components/ui/AlertsBar.vue";
 </script>
 
 <template>
   <AppHeader />
   <main class="page">
+    <EmailVerificationBanner />
     <RouterView />
   </main>
   <AlertsBar />

@@ -6,6 +6,8 @@ export interface UserDetailsResponse {
   firstName: string | null;
   lastName: string | null;
   role: UserRole;
+  isEmailVerified: boolean;
+  emailNotifications: boolean;
 }
 
 export interface UserRegisterResponse {

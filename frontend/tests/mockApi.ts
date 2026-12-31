@@ -24,6 +24,7 @@ export const createCertificate = (hostname: string, days: number | null, lastErr
     expirationDate: days === null ? null : daysFromNow(days),
     lastCheckedAt: daysFromNow(-1),
     lastError,
+    isManual: false,
     createdAt: daysFromNow(-10),
     updatedAt: daysFromNow(-1),
   }) satisfies SslCertificate;
@@ -36,6 +37,8 @@ export const createDomain = (name: string, days: number | null, sslCertificates:
     expirationDate: days === null ? null : daysFromNow(days),
     renewalDate: null,
     lastCheckedAt: daysFromNow(-1),
+    verificationToken: `token-${name}`,
+    isVerificationPending: false,
     createdAt: daysFromNow(-10),
     updatedAt: daysFromNow(-1),
     sslCertificates,
@@ -56,6 +59,8 @@ export class MockApi {
     firstName: null,
     lastName: null,
     role: "USER",
+    isEmailVerified: true,
+    emailNotifications: true,
   };
   domains: DomainDetails[] = [];
   notifications: Notification[] = [];
@@ -67,6 +72,9 @@ export class MockApi {
     failedJobs: [],
   };
   isSessionValid = true;
+  isDomainVerificationRequired = false;
+  /** Valid token from an email */
+  emailToken = "email-token";
   /** Responses that replace default ones, e.g. { "POST /domains": { status: 400 } } */
   overrides: Record<string, MockedResponse> = {};
   /** Delays responses to these requests until the promise is resolved */
@@ -99,7 +107,7 @@ export class MockApi {
 
     await this.delays[name];
 
-    const isPublic = ["POST /auth/login", "POST /users/register"].includes(name);
+    const isPublic = name.startsWith("POST /auth/") || name === "POST /users/register";
     const isAuthorized = isPublic || (this.isSessionValid && request.headers().authorization === `Bearer ${TOKEN}`);
     const { status = 200, body: responseBody = "" } = isAuthorized
       ? (this.overrides[name] ?? this.respond(name, path.split("/").slice(1), body, searchParams))
@@ -116,6 +124,16 @@ export class MockApi {
         return body.email === this.user.email && body.password === PASSWORD
           ? { status: 201, body: { accessToken: TOKEN } }
           : { status: 401, body: { message: "Invalid credentials" } };
+      case "POST /auth/forgot-password":
+      case "POST /users/me/verification-email":
+        return { status: 201 };
+      case "POST /auth/reset-password":
+      case "POST /auth/verify-email":
+        if (body.token !== this.emailToken) {
+          return { status: 422, body: { message: "The link is invalid or expired" } };
+        }
+        this.user.isEmailVerified = true;
+        return { status: 201 };
       case "POST /users/register":
         this.user.email = body.email;
         return { status: 201, body: { user: this.user, accessToken: TOKEN } };
@@ -141,7 +159,12 @@ export class MockApi {
         return { body: this.domains };
       case "POST /domains": {
         // expiration is not known until the domain is checked in the background
-        const domain = { ...createDomain(body.name, null), lastCheckedAt: null, createdAt: new Date().toISOString() };
+        const domain = {
+          ...createDomain(body.name, null),
+          lastCheckedAt: null,
+          isVerificationPending: this.isDomainVerificationRequired,
+          createdAt: new Date().toISOString(),
+        };
         this.domains.push(domain);
         return { status: 201, body: domain };
       }
@@ -164,6 +187,12 @@ export class MockApi {
     if (resource === "domains") {
       const domain = this.domains.find((item) => item.id === id);
       if (!domain) return notFound;
+      if (name.endsWith("/verify")) domain.isVerificationPending = false;
+      if (name.endsWith("/certificates")) {
+        const certificate = { ...createCertificate(body.hostname, null), isManual: true, lastCheckedAt: null };
+        domain.sslCertificates.push(certificate);
+        return { status: 201, body: certificate };
+      }
       if (name.startsWith("DELETE")) this.domains = this.domains.filter((item) => item !== domain);
       return { body: domain };
     }

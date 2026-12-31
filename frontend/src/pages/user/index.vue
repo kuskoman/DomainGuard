@@ -2,6 +2,7 @@
 import { useTemplateRef } from "vue";
 import AccountSection from "@/components/account/AccountSection.vue";
 import DeleteAccount from "@/components/account/DeleteAccount.vue";
+import EmailNotifications from "@/components/account/EmailNotifications.vue";
 import PasswordForm from "@/components/account/PasswordForm.vue";
 import ProfileForm from "@/components/account/ProfileForm.vue";
 import SessionsList from "@/components/account/SessionsList.vue";
@@ -18,6 +19,7 @@ const sessionsList = useTemplateRef("sessionsList");
   </PageHeader>
   <!-- data loaded later would overwrite values typed by the user -->
   <AccountSection v-if="userStore.details" title="Profile"><ProfileForm /></AccountSection>
+  <AccountSection v-if="userStore.details" title="Notifications"><EmailNotifications /></AccountSection>
   <AccountSection title="Password"><PasswordForm @changed="sessionsList?.fetchSessions()" /></AccountSection>
   <AccountSection title="Where you are logged in"><SessionsList ref="sessionsList" /></AccountSection>
   <AccountSection title="Delete account"><DeleteAccount /></AccountSection>

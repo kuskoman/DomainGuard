@@ -66,6 +66,7 @@ const submit = async () => {
     />
     <p v-if="submitError" class="error" role="alert">{{ submitError }}</p>
     <BaseButton type="submit" :loading="isPending">{{ submitLabel }}</BaseButton>
+    <p v-if="$slots.help"><slot name="help" /></p>
     <p><slot /></p>
   </form>
 </template>
@@ -74,10 +75,7 @@ const submit = async () => {
 @use "@/styles" as *;
 
 form {
-  display: grid;
-  gap: space(5);
-  max-width: 24rem;
-  margin: space(6) auto 0;
+  @include page-form;
 }
 
 .error {
