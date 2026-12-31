@@ -68,7 +68,7 @@ describe(AuthService.name, () => {
 
     it('should throw an error if the user is not found', async () => {
       usersServiceMock.findUserByEmail.mockResolvedValueOnce(null);
-      await expect(authService.validateUser('nonexistent@example.com', 'password')).rejects.toThrowError();
+      await expect(authService.validateUser('nonexistent@example.com', 'password')).rejects.toThrow();
     });
   });
 

@@ -38,7 +38,7 @@ describe(DomainsRepository.name, () => {
     it('should throw an error if the domain already exists', async () => {
       mockDbService.domain.findFirst.mockResolvedValueOnce(testDomain);
       const input: CreateDomainInput = { name: testDomain.name, userId: testDomain.userId };
-      await expect(repository.create(input)).rejects.toThrowError();
+      await expect(repository.create(input)).rejects.toThrow();
     });
   });
 

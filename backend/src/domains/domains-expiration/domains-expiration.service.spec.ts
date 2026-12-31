@@ -76,7 +76,7 @@ describe(DomainsExpirationService.name, () => {
       const errorMessage = 'Whois lookup failed';
       (whois as jest.Mock).mockRejectedValueOnce(new Error(errorMessage));
 
-      await expect(service.getExpirationMetadata(domain)).rejects.toThrowError(errorMessage);
+      await expect(service.getExpirationMetadata(domain)).rejects.toThrow(errorMessage);
       expect(whois).toHaveBeenCalledWith(domain);
     });
 
