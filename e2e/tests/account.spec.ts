@@ -18,7 +18,7 @@ test("a new user signs up, logs out and logs in again", async ({ page }) => {
   await expect(page).toHaveURL("/domains");
 
   await page.getByRole("link", { name: "Account" }).click();
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText(email, { exact: true }).last()).toBeVisible();
 });
 
 test("an email can be used only once", async ({ user, page }) => {

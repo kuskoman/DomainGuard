@@ -1,11 +1,12 @@
-import { expect, test, uniqueDomain } from "../support/fixtures";
+import { expect, setTxtRecord, test, uniqueDomain } from "../support/fixtures";
 
 test("a new domain gets its expiration date and certificates without reloading", async ({ user }) => {
   const domain = uniqueDomain("expires-45d-");
-  await user.addDomain(`https://${domain.toUpperCase()}/some/path`);
-  await expect(user.row(domain)).toContainText("45 days");
+  await user.submitDomain(`https://${domain.toUpperCase()}/some/path`);
+  await expect(user.row(domain)).toContainText("Verify that you own it");
 
   await user.page.getByRole("link", { name: domain }).click();
+  await user.verifyDomain();
   await expect(user.page.getByRole("main").getByText("45 days", { exact: true })).toBeVisible();
   await expect(user.row(domain)).toContainText(/(89|90) days/);
   await expect(user.row(`www.${domain}`)).toContainText(/(89|90) days/);
@@ -41,10 +42,60 @@ test("the same domain cannot be added twice", async ({ user, createUser }) => {
   const domain = uniqueDomain();
   await user.openNewDomain(domain);
 
-  for (const actor of [user, await createUser()]) {
-    await actor.addDomain(domain);
-    await expect(actor.page.getByLabel("Domain name")).toHaveAttribute("aria-invalid", "true");
-  }
+  await user.submitDomain(domain);
+  await expect(user.page.getByLabel("Domain name")).toHaveAttribute("aria-invalid", "true");
+});
+
+test("a domain is not checked until the user proves that they own it", async ({ user, createUser }) => {
+  const domain = uniqueDomain();
+  await user.openNewDomain(domain);
+
+  // the record of the owner is not enough for anyone else
+  const otherUser = await createUser();
+  await otherUser.submitDomain(domain);
+  await otherUser.page.getByRole("link", { name: domain }).click();
+  await otherUser.page.getByRole("button", { name: "Verify domain" }).click();
+  await expect(otherUser.page.getByText("DNS record not found")).toBeVisible();
+
+  await setTxtRecord(`_domainguard.${domain}`, "wrong");
+  await otherUser.page.getByRole("button", { name: "Verify domain" }).click();
+  await expect(otherUser.page.getByRole("button", { name: "Check now" })).toBeHidden();
+  await otherUser.verifyDomain();
+  await expect(otherUser.row(domain)).toContainText(/(89|90) days/);
+});
+
+test("expiration dates are read from RDAP and different formats of whois", async ({ user }) => {
+  const rdapDomain = uniqueDomain().replace(".com", ".net");
+  const polishDomain = uniqueDomain("polish-");
+  await user.addDomain(rdapDomain);
+  await expect(user.row(rdapDomain)).toContainText("120 days");
+  await user.addDomain(polishDomain);
+  await expect(user.row(polishDomain)).toContainText("60 days");
+});
+
+test("expiration date is found even if the known whois server does not exist anymore", async ({ user }) => {
+  const domain = uniqueDomain("expires-70d-").replace(".com", ".in");
+  await user.addDomain(domain);
+  await expect(user.row(domain)).toContainText("70 days");
+});
+
+test("a subdomain can be added manually", async ({ user }) => {
+  const domain = uniqueDomain();
+  await user.openNewDomain(domain);
+  await user.page.getByLabel("Add a subdomain").fill("api");
+  await user.page.getByRole("button", { name: "Add subdomain" }).click();
+  await expect(user.row(`api.${domain}`)).toContainText(/(89|90) days/);
+
+  const statistics = user.page.getByRole("region", { name: "3 subdomains" });
+  await expect(statistics.getByRole("definition")).toHaveText(["2", "0", "0", "1"]);
+});
+
+test("the worker does not connect to the internal network", async ({ user }) => {
+  const domain = uniqueDomain();
+  await user.openNewDomain(domain);
+  await user.page.getByLabel("Add a subdomain").fill("internal");
+  await user.page.getByRole("button", { name: "Add subdomain" }).click();
+  await expect(user.row(`internal.${domain}`)).toContainText("Hostname does not have a public address");
 });
 
 test("domains and certificates of other users are not available", async ({ user, createUser }) => {

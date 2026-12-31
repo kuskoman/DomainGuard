@@ -16,6 +16,6 @@ Other servers can be set with `E2E_POSTGRES_URL` and `E2E_REDIS_URL`. `openssl` 
 
 ## Internet
 
-Whois, crt.sh and monitored hosts are replaced with a local server (`support/fakeInternet.mjs`), because their data
+Whois, RDAP, DNS, crt.sh, monitored hosts and an SMTP server are replaced with a local server (`support/fakeInternet.mjs`), because their data
 changes and they are often unavailable. Only network connections are redirected (`support/redirectInternet.cjs`), code of
 the application is not mocked. Behaviour of a domain depends on its name, e.g. `expires-5d-*` or `crtsh-down-*`.
