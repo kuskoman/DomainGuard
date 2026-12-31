@@ -1,0 +1,24 @@
+@use "sass:map";
+@use "tokens";
+
+/// Spacing scale based on 4px
+@function space($multiplier) {
+  @return $multiplier * 0.25rem;
+}
+
+/// Reads a themed color, fails at build time when the name is misspelled
+@function color($name) {
+  @if not map.has-key(tokens.$themes, light, $name) {
+    @error "Unknown color: #{$name}";
+  }
+
+  @return var(--color-#{$name});
+}
+
+@function breakpoint($name) {
+  @if not map.has-key(tokens.$breakpoints, $name) {
+    @error "Unknown breakpoint: #{$name}";
+  }
+
+  @return map.get(tokens.$breakpoints, $name);
+}

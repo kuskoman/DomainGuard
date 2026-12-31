@@ -30,6 +30,27 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/admin/': RouteRecordInfo<
+      '/admin/',
+      '/admin',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/domains': RouteRecordInfo<
+      '/admin/domains',
+      '/admin/domains',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/users': RouteRecordInfo<
+      '/admin/users',
+      '/admin/users',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/certificates/[id]': RouteRecordInfo<
       '/certificates/[id]',
       '/certificates/:id',
@@ -51,13 +72,6 @@ declare module 'vue-router/auto-routes' {
       { id: ParamValue<false> },
       | never
     >,
-    '/domains/add': RouteRecordInfo<
-      '/domains/add',
-      '/domains/add',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/notifications': RouteRecordInfo<
       '/notifications',
       '/notifications',
@@ -65,16 +79,16 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/user/login': RouteRecordInfo<
-      '/user/login',
-      '/user/login',
+    '/user/': RouteRecordInfo<
+      '/user/',
+      '/user',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/user/profile': RouteRecordInfo<
-      '/user/profile',
-      '/user/profile',
+    '/user/login': RouteRecordInfo<
+      '/user/login',
+      '/user/login',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -105,6 +119,24 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/admin/index.vue': {
+      routes:
+        | '/admin/'
+      views:
+        | never
+    }
+    'src/pages/admin/domains.vue': {
+      routes:
+        | '/admin/domains'
+      views:
+        | never
+    }
+    'src/pages/admin/users.vue': {
+      routes:
+        | '/admin/users'
+      views:
+        | never
+    }
     'src/pages/certificates/[id].vue': {
       routes:
         | '/certificates/[id]'
@@ -123,27 +155,21 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/pages/domains/add.vue': {
-      routes:
-        | '/domains/add'
-      views:
-        | never
-    }
     'src/pages/notifications.vue': {
       routes:
         | '/notifications'
       views:
         | never
     }
-    'src/pages/user/login.vue': {
+    'src/pages/user/index.vue': {
       routes:
-        | '/user/login'
+        | '/user/'
       views:
         | never
     }
-    'src/pages/user/profile.vue': {
+    'src/pages/user/login.vue': {
       routes:
-        | '/user/profile'
+        | '/user/login'
       views:
         | never
     }

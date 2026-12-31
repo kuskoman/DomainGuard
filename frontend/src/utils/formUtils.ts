@@ -1,11 +1,39 @@
-const required = (value: string) => !!value || "Required.";
-const email = (value: string) => /.+@.+\..+/.test(value) || "E-mail must be valid.";
-const domain = (value: string) => /^[\p{L}0-9.-]+\.[a-zA-Z]{2,}$/u.test(value) || "Enter a valid domain name.";
-const minLength = (value: string) => (value && value.length >= 6) || "Min 6 characters.";
+const required = (value: string) => !!value || "Fill in this field.";
+const email = (value: string) => /.+@.+\..+/.test(value) || "Enter a valid email address.";
+const domain = (value: string) =>
+  /^[\p{L}0-9.-]+\.[a-zA-Z]{2,}$/u.test(value) || "Enter a valid domain name, for example example.com.";
+
+/** Must match requirements of the backend (isNewPassword.decorator.ts) */
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_BYTES = 72;
+
+const newPassword = (value: string) => {
+  if (value.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+  return new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES || "This password is too long.";
+};
 
 export const rules = {
   required,
   email,
-  minLength,
+  newPassword,
   domain,
 } as const;
+
+export type Rule = (value: string) => true | string;
+
+/** Returns the first error, or an empty string when the value is valid. */
+export const validate = (value: string, fieldRules: Rule[]): string => {
+  for (const rule of fieldRules) {
+    const result = rule(value);
+    if (result !== true) return result;
+  }
+  return "";
+};
+
+/** Removes protocol, path and spaces, so an address copied from a browser can be used. */
+export const cleanDomainName = (value: string): string =>
+  value
+    .trim()
+    .replace(/^[a-zA-Z]+:\/\//, "")
+    .replace(/[/?#].*$/, "")
+    .toLowerCase();

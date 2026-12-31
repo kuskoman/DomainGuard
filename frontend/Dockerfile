@@ -10,7 +10,7 @@ RUN yarn build
 
 FROM nginx:stable-alpine AS final
 
-ENV CONTAINER_ENV_VAR_API_URL="http://localhost:3001"
+ENV CONTAINER_ENV_VAR_API_URL="http://localhost:3000"
 
 RUN apk add jq bash --no-cache
 COPY .docker /docker

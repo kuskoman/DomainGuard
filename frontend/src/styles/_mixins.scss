@@ -1,0 +1,126 @@
+@use "sass:map";
+@use "tokens";
+@use "functions" as *;
+
+@mixin theme($name) {
+  color-scheme: $name;
+
+  @each $color, $value in map.get(tokens.$themes, $name) {
+    --color-#{$color}: #{$value};
+  }
+}
+
+/// Styles for screens up to the given breakpoint
+@mixin until($name) {
+  @media (max-width: breakpoint($name)) {
+    @content;
+  }
+}
+
+@mixin focus-ring($color: color(brand)) {
+  &:focus-visible {
+    outline: 3px solid $color;
+    outline-offset: 2px;
+  }
+}
+
+@mixin page-gutter {
+  width: 100%;
+  max-width: calc(#{tokens.$page-width} + #{space(10)});
+  margin-inline: auto;
+  padding-inline: space(5);
+}
+
+@mixin title {
+  font-stretch: 112%;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+@mixin hostname {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@mixin truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/// List without default styles, with lines between items
+@mixin ruled-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > * {
+    border-bottom: 1px solid color(line);
+  }
+}
+
+/// Text color of an expiry status set as [data-status]
+@mixin status-text {
+  &[data-status="soon"] {
+    color: color(warn-text);
+  }
+
+  &[data-status="critical"],
+  &[data-status="expired"] {
+    color: color(danger-text);
+  }
+
+  &[data-status="unknown"] {
+    color: color(muted);
+  }
+}
+
+/// Table that becomes a list of labelled values on phones. Cells need data-label attribute.
+@mixin data-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    padding: space(2) space(4) space(2) 0;
+    border-bottom: 2px solid color(ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: space(3) space(4) space(3) 0;
+    border-bottom: 1px solid color(line);
+    vertical-align: middle;
+  }
+
+  @include until(phone) {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: block;
+      padding-block: space(3);
+      border-bottom: 1px solid color(line);
+    }
+
+    td {
+      display: flex;
+      gap: space(3);
+      align-items: center;
+      padding: space(1) 0;
+      border: 0;
+
+      &[data-label]::before {
+        flex: 0 0 6.5rem;
+        color: color(muted);
+        font-size: 0.875rem;
+        content: attr(data-label);
+      }
+    }
+  }
+}

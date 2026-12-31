@@ -1,39 +1,31 @@
 import process from "node:process";
 import { defineConfig, devices } from "@playwright/test";
 
-const FRONTEND_PORT = 4100;
-const BACKEND_PORT = 3100;
+const PORT = 4100;
 
 /**
- * Runs the real frontend against the real backend (with mocked whois, crt.sh and TLS checks).
- * Requires PostgreSQL and Redis from backend/docker-compose.yml.
+ * Tests the frontend alone, the API is mocked in tests/mockApi.ts.
+ * Tests of the whole application are in the e2e directory of the repository.
  */
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: "./tests",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : 2,
+  workers: 2,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: `http://localhost:${FRONTEND_PORT}`,
+    baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: [
-    {
-      command: "yarn start:e2e",
-      cwd: "../backend",
-      env: { PORT: String(BACKEND_PORT) },
-      url: `http://localhost:${BACKEND_PORT}/api/health`,
-      timeout: 60_000,
-      reuseExistingServer: !process.env.CI,
-    },
-    {
-      command: `yarn build-only && yarn preview --port ${FRONTEND_PORT} --strictPort`,
-      url: `http://localhost:${FRONTEND_PORT}`,
-      timeout: 60_000,
-      reuseExistingServer: !process.env.CI,
-    },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: "layout.spec.ts" },
   ],
+  webServer: {
+    command: `yarn build-only && yarn preview --port ${PORT} --strictPort`,
+    url: `http://localhost:${PORT}`,
+    timeout: 60_000,
+    reuseExistingServer: !process.env.CI,
+  },
 });

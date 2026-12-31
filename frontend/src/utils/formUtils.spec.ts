@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { rules } from "./formUtils";
+import { cleanDomainName, rules, validate } from "./formUtils";
 
-const { required, email, minLength } = rules;
+const { required, email, newPassword } = rules;
 
 describe("Validation Utils", () => {
   describe("required", () => {
@@ -9,8 +9,8 @@ describe("Validation Utils", () => {
       expect(required("some value")).toBe(true);
     });
 
-    it("returns 'Required.' for empty values", () => {
-      expect(required("")).toBe("Required.");
+    it("returns an error for empty values", () => {
+      expect(required("")).toBe("Fill in this field.");
     });
   });
 
@@ -20,23 +20,43 @@ describe("Validation Utils", () => {
       expect(email("user.name@domain.co")).toBe(true);
     });
 
-    it("returns 'E-mail must be valid.' for invalid email addresses", () => {
-      expect(email("invalid-email")).toBe("E-mail must be valid.");
-      expect(email("user@domain")).toBe("E-mail must be valid.");
-      expect(email("@domain.com")).toBe("E-mail must be valid.");
+    it("returns an error for invalid email addresses", () => {
+      expect(email("invalid-email")).toBe("Enter a valid email address.");
+      expect(email("user@domain")).toBe("Enter a valid email address.");
+      expect(email("@domain.com")).toBe("Enter a valid email address.");
     });
   });
 
-  describe("minLength", () => {
-    it("returns true for values meeting or exceeding the minimum length", () => {
-      expect(minLength("123456")).toBe(true);
-      expect(minLength("123456789")).toBe(true);
+  describe("newPassword", () => {
+    it("returns true for passwords accepted by the backend", () => {
+      expect(newPassword("12345678")).toBe(true);
+      expect(newPassword("a".repeat(72))).toBe(true);
     });
 
-    it("returns 'Min 6 characters.' for values shorter than the minimum length", () => {
-      expect(minLength("12345")).toBe("Min 6 characters.");
-      expect(minLength("")).toBe("Min 6 characters.");
+    it("returns an error for too short passwords", () => {
+      expect(newPassword("1234567")).toBe("Use at least 8 characters.");
     });
+
+    it("returns an error for passwords longer than 72 bytes", () => {
+      expect(newPassword("ą".repeat(37))).toBe("This password is too long.");
+    });
+  });
+
+  describe("validate", () => {
+    it("returns the first error", () => {
+      expect(validate("", [required, email])).toBe("Fill in this field.");
+      expect(validate("test", [required, email])).toBe("Enter a valid email address.");
+      expect(validate("test@example.com", [required, email])).toBe("");
+    });
+  });
+
+  describe("cleanDomainName", () => {
+    it.each(["example.com", " Example.com ", "https://example.com", "http://example.com/path?a=1#b"])(
+      "gets a domain name from '%s'",
+      (value) => {
+        expect(cleanDomainName(value)).toBe("example.com");
+      }
+    );
   });
 
   describe("domain", () => {
@@ -56,11 +76,11 @@ describe("Validation Utils", () => {
       });
     });
 
-    it("returns 'Enter a valid domain name.' for invalid domain names", () => {
+    it("returns an error for invalid domain names", () => {
       const invalidDomains = ["invalid domain", "invalid-domain", "ęąśźć"];
 
       invalidDomains.forEach((domain) => {
-        expect(rules.domain(domain)).toBe("Enter a valid domain name.");
+        expect(rules.domain(domain)).toBe("Enter a valid domain name, for example example.com.");
       });
     });
   });

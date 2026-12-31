@@ -1,0 +1,145 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, useTemplateRef } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import { apiClient } from "@/api/client";
+import { getErrorStatus } from "@/api/errors";
+import type { DomainDetails } from "@/api/interfaces/domains.responses";
+import ExpiryList from "@/components/expiry/ExpiryList.vue";
+import ExpirySummary from "@/components/expiry/ExpirySummary.vue";
+import BaseButton from "@/components/ui/BaseButton.vue";
+import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
+import PageHeader from "@/components/ui/PageHeader.vue";
+import TextField from "@/components/ui/TextField.vue";
+import { usePolling } from "@/composables/usePolling";
+import { useRequest } from "@/composables/useRequest";
+
+/** The search is useful only for longer lists */
+const SEARCH_THRESHOLD = 8;
+const NEW_DOMAIN_TIME = 60 * 1000;
+
+const { id } = useRoute("/domains/[id]").params;
+const router = useRouter();
+const { isPending, run } = useRequest();
+
+const domain = ref<DomainDetails | null>(null);
+const isMissing = ref(false);
+const search = ref("");
+const deleteDialog = useTemplateRef("deleteDialog");
+/** New hostnames can appear some time after all known certificates are checked */
+let isSearching = false;
+
+const isChecked = ({ lastCheckedAt }: { lastCheckedAt: string | null }) => !!lastCheckedAt;
+const isNew = ({ createdAt }: DomainDetails) => Date.now() - new Date(createdAt).getTime() < NEW_DOMAIN_TIME;
+
+const fetchDomain = async () => {
+  await run(async () => {
+    try {
+      const { data } = await apiClient.get<DomainDetails>(`/domains/${id}`);
+      domain.value = data;
+    } catch (error) {
+      if (getErrorStatus(error) !== 404) throw error;
+      isMissing.value = true;
+    }
+  });
+};
+
+const { start } = usePolling(
+  fetchDomain,
+  () =>
+    isMissing.value ||
+    (!isSearching &&
+      !!domain.value &&
+      !isNew(domain.value) &&
+      isChecked(domain.value) &&
+      domain.value.sslCertificates.every(isChecked))
+);
+
+onMounted(async () => {
+  await fetchDomain();
+  start();
+});
+
+const refresh = async () => {
+  if (await run(() => apiClient.post(`/domains/${id}/refresh`), "Checking the domain and its certificates.")) {
+    isSearching = true;
+    await fetchDomain();
+    start();
+  }
+};
+
+const remove = async () => {
+  if (await run(() => apiClient.delete(`/domains/${id}`), `${domain.value?.name} deleted.`)) {
+    await router.push("/domains");
+  }
+};
+
+const certificates = computed(() =>
+  (domain.value?.sslCertificates ?? [])
+    .filter(({ hostname }) => hostname.includes(search.value.trim().toLowerCase()))
+    .map(({ hostname, lastError, ...certificate }) => ({
+      ...certificate,
+      name: hostname,
+      error: lastError,
+      to: `/certificates/${certificate.id}`,
+    }))
+);
+</script>
+
+<template>
+  <template v-if="domain">
+    <PageHeader :title="domain.name">
+      <template #before><RouterLink to="/domains">All domains</RouterLink></template>
+      <template #actions>
+        <BaseButton variant="quiet" :loading="isPending" @click="refresh">Check now</BaseButton>
+        <BaseButton variant="quiet" @click="deleteDialog?.open()">Delete</BaseButton>
+      </template>
+    </PageHeader>
+    <ExpirySummary
+      :expiration-date="domain.expirationDate"
+      :last-checked-at="domain.lastCheckedAt"
+      :created-at="domain.createdAt"
+      :renewal-date="domain.renewalDate"
+    />
+
+    <section>
+      <h2>SSL certificates</h2>
+      <TextField
+        v-if="domain.sslCertificates.length > SEARCH_THRESHOLD"
+        v-model="search"
+        class="search"
+        label="Find a hostname"
+        type="search"
+      />
+      <ExpiryList v-if="certificates.length" :items="certificates" label="SSL certificates" />
+      <p v-else-if="search">No hostname contains “{{ search }}”.</p>
+      <p v-else>Looking for certificates…</p>
+    </section>
+
+    <ConfirmDialog
+      ref="deleteDialog"
+      :title="`Delete ${domain.name}?`"
+      confirm-label="Delete domain"
+      :loading="isPending"
+      @confirm="remove"
+    >
+      <p>Its certificates will be deleted as well, and you will not be notified about them anymore.</p>
+    </ConfirmDialog>
+  </template>
+  <PageHeader v-else-if="isMissing" title="Domain not found">
+    <p>It could have been deleted. <RouterLink to="/domains">Go to your domains</RouterLink></p>
+  </PageHeader>
+</template>
+
+<style lang="scss" scoped>
+@use "@/styles" as *;
+
+section {
+  display: grid;
+  gap: space(5);
+  margin-top: space(14);
+}
+
+.search {
+  max-width: 24rem;
+}
+</style>

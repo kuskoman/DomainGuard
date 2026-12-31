@@ -1,4 +1,3 @@
-import { getTypedArray } from "@/utils/arrayUtils";
 import { defineStore } from "pinia";
 
 export enum AlertType {
@@ -20,7 +19,7 @@ const ALERT_TIMEOUT = 10 * SECOND;
 
 export const useAlertStore = defineStore("alerts", {
   state: () => ({
-    alerts: getTypedArray<Alert>(),
+    alerts: [] as Alert[],
   }),
   actions: {
     addAlert(type: Alert["type"], message: string) {
