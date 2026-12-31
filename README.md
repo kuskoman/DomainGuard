@@ -2,68 +2,53 @@
 
 DomainGuard is an app designed to monitor domain expiration times.
 
+The application consists of:
+
+- `backend` – API, and a worker that checks SSL certificates (the same codebase, separate process)
+- `frontend` – Vue application
+- `e2e` – tests of the whole application
+
 ## Running the application
 
-The app requires installed docker-compose.
-Head to the `backend/` directory and run:
+Docker is required for PostgreSQL and Redis. Prepare the backend:
 
 ```sh
-docker-compose up -d
-```
-
-Then, copy `.env.example` file to `.env`:
-
-```sh
+cd backend
+docker compose up -d
 cp .env.example .env
-```
-
-Now you can apply migrations and run backend:
-
-```sh
+yarn
 yarn prisma migrate deploy
-yarn start:dev
+yarn prisma generate
 ```
 
-SSL certificates are checked by a separate process, which takes jobs from a queue in Redis:
+Then start all processes, each in a separate terminal:
 
 ```sh
-yarn start:worker:dev
+cd backend && yarn start:dev          # API, http://localhost:3000
+cd backend && yarn start:worker:dev   # without it certificates are not checked
+cd frontend && yarn && yarn dev       # http://localhost:4000
 ```
 
-In production both processes use the same Docker image, the worker is started with `yarn start:worker`
-command. It can be scaled independently of the API.
-
-Login and registration are limited to `AUTH_RATE_LIMIT` attempts per minute for each IP address. When the API is
-behind a proxy, `TRUST_PROXY` has to be set (e.g. `1` for a single ingress), otherwise all clients share the limit.
-
-To make a registered user an admin, run `yarn build && yarn admin:grant user@example.com`.
-
-After starting backend you can start frontend application:
+To open the admin panel, make a registered user an admin:
 
 ```sh
-cd frontend && yarn dev
+cd backend && yarn build && yarn admin:grant user@example.com
 ```
+
+## Production
+
+- API and worker use the same Docker image, the worker is started with `yarn start:worker`. They can be scaled
+  independently.
+- Login, registration and password changes are limited to `AUTH_RATE_LIMIT` attempts per minute for each IP address.
+  When the API is behind a proxy, `TRUST_PROXY` has to be set (e.g. `1` for a single ingress), otherwise all clients
+  share the limit.
 
 ## Testing
 
-Unit tests do not need any services:
+| Tests | Command | Requirements |
+| --- | --- | --- |
+| Unit | `yarn test` in `backend` or `frontend` | |
+| API with a real database | `yarn test:e2e` in `backend` | PostgreSQL, Redis |
+| Frontend in a browser, mocked API | `yarn test:browser` in `frontend` | |
 
-```sh
-cd backend && yarn test
-cd frontend && yarn test
-```
-
-End-to-end tests need PostgreSQL and Redis from `backend/docker-compose.yml`. They use a separate
-database (`domainguard_e2e`) and Redis database (`1`), so development data is not affected.
-Calls to whois, crt.sh and monitored hosts are mocked.
-
-```sh
-# API
-cd backend && yarn test:e2e
-
-# browser, starts both backend and frontend
-cd frontend && yarn playwright install chromium && yarn test:e2e
-```
-
-Tests marked with `it.failing` / `test.fail` document known bugs. They start to fail when the bug is
-fixed, and then the marker should be removed.
+Tests use separate databases, so development data is not affected.
