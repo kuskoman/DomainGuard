@@ -22,7 +22,7 @@ export default defineConfig({
       imports: [
         "vue",
         {
-          "vue-router/auto": ["useRoute", "useRouter"],
+          "vue-router": ["useRoute", "useRouter"],
         },
       ],
       dts: "src/auto-imports.d.ts",
@@ -64,15 +64,5 @@ export default defineConfig({
   },
   server: {
     port: 4000,
-  },
-  css: {
-    preprocessorOptions: {
-      sass: {
-        api: "modern-compiler",
-      },
-      scss: {
-        api: "modern-compiler",
-      },
-    },
   },
 });

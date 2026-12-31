@@ -1,6 +1,7 @@
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
+import ResizeObserver from "resize-observer-polyfill";
 import "@mdi/font/css/materialdesignicons.css";
 import "vuetify/styles";
 
@@ -9,8 +10,7 @@ import "vuetify/styles";
  * @returns {Vuetify} A Vuetify instance
  */
 export const setupVuetify = () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  global.ResizeObserver = require("resize-observer-polyfill");
+  globalThis.ResizeObserver = ResizeObserver;
 
   const vuetify = createVuetify({
     components,

@@ -1,15 +1,14 @@
-FROM node:23.6.0-alpine3.20 AS build
+FROM node:24-alpine AS build
 
 WORKDIR /app
 
 COPY package.json yarn.lock /app/
 RUN yarn --frozen-lockfile
 COPY . /app
-# todo: fix typecheck and use yarn build
-RUN yarn build-only
+RUN yarn build
 
 
-FROM nginx:1.17.8-alpine AS final
+FROM nginx:stable-alpine AS final
 
 ENV CONTAINER_ENV_VAR_API_URL="http://localhost:3001"
 
