@@ -15,10 +15,10 @@ import PageHeader from "@/components/ui/PageHeader.vue";
 import TextField from "@/components/ui/TextField.vue";
 import { usePolling } from "@/composables/usePolling";
 import { useRequest } from "@/composables/useRequest";
+import { isCheckFinished } from "@/utils/domainChecks";
 
 /** The search is useful only for longer lists */
 const SEARCH_THRESHOLD = 8;
-const NEW_DOMAIN_TIME = 60 * 1000;
 
 const { id } = useRoute("/domains/[id]").params;
 const router = useRouter();
@@ -28,11 +28,8 @@ const domain = ref<DomainDetails | null>(null);
 const isMissing = ref(false);
 const search = ref("");
 const deleteDialog = useTemplateRef("deleteDialog");
-/** New hostnames can appear some time after all known certificates are checked */
+/** After a refresh, new hostnames can appear when all known certificates are already checked */
 let isSearching = false;
-
-const isChecked = ({ lastCheckedAt }: { lastCheckedAt: string | null }) => !!lastCheckedAt;
-const isNew = ({ createdAt }: DomainDetails) => Date.now() - new Date(createdAt).getTime() < NEW_DOMAIN_TIME;
 
 const fetchDomain = async () => {
   await run(async () => {
@@ -51,11 +48,7 @@ const { isPolling, start } = usePolling(
   () =>
     isMissing.value ||
     !!domain.value?.isVerificationPending ||
-    (!isSearching &&
-      !!domain.value &&
-      !isNew(domain.value) &&
-      isChecked(domain.value) &&
-      domain.value.sslCertificates.every(isChecked))
+    (!isSearching && !!domain.value && isCheckFinished(domain.value))
 );
 
 /** Called when there is something new to wait for */

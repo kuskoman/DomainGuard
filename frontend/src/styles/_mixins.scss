@@ -144,3 +144,26 @@
     }
   }
 }
+
+/// Sets --fill to the color of a certificate status set as [data-status]
+@mixin certificate-status-fill {
+  &[data-status="valid"] {
+    --fill: #{color(brand)};
+  }
+
+  &[data-status="soon"] {
+    --fill: #{color(warn)};
+  }
+
+  &[data-status="expired"] {
+    --fill: #{color(danger)};
+  }
+
+  &[data-status="none"] {
+    --fill: #{color(muted)};
+  }
+
+  &[data-status="pending"] {
+    --fill: #{color(line)};
+  }
+}

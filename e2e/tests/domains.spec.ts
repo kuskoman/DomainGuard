@@ -88,6 +88,9 @@ test("a subdomain can be added manually", async ({ user }) => {
 
   const statistics = user.page.getByRole("region", { name: "3 subdomains" });
   await expect(statistics.getByRole("definition")).toHaveText(["2", "0", "0", "1"]);
+
+  await user.page.getByRole("link", { name: "All domains" }).click();
+  await expect(user.row(domain)).toContainText(/3 valid\s*1 without a certificate/);
 });
 
 test("the worker does not connect to the internal network", async ({ user }) => {

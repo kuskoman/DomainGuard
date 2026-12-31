@@ -22,7 +22,7 @@ test.describe("statistics", () => {
     const statistics = page.getByRole("region", { name: "5 subdomains" });
     await expect(statistics.getByRole("term")).toHaveText([
       "Valid",
-      "Expires within 30 days",
+      "Expiring within 30 days",
       "Expired",
       "Without a certificate",
     ]);
@@ -35,6 +35,25 @@ test.describe("statistics", () => {
     await expect(page.getByRole("link", { name: "example.com" })).toBeVisible();
     await expect(page.getByText("Without a certificate")).toBeHidden();
   });
+});
+
+test("statistics of all certificates are displayed on the list of domains", async ({ page, api }) => {
+  api.domains = [
+    createDomain("example.com", 100, [
+      createCertificate("example.com", 90),
+      createCertificate("a.example.com", 80),
+      createCertificate("b.example.com", 5),
+      createCertificate("c.example.com", null, "Hostname not found"),
+    ]),
+    createDomain("empty.com", 200),
+  ];
+  await page.goto("/domains");
+
+  const rows = page.getByRole("list", { name: "Domains" }).getByRole("listitem");
+  await expect(rows.first()).toContainText(
+    /Certificates:\s*2 valid\s*1 expiring within 30 days\s*1 without a certificate/
+  );
+  await expect(rows.last()).not.toContainText("Certificates");
 });
 
 test.describe("adding", () => {

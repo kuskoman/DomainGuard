@@ -13,6 +13,11 @@ export interface Domain {
   updatedAt: string;
 }
 
+/** Domain on the list, with data needed for statistics */
+export interface DomainListItem extends Domain {
+  sslCertificates: Pick<SslCertificate, "hostname" | "expirationDate" | "lastCheckedAt">[];
+}
+
 export interface DomainDetails extends Domain {
   sslCertificates: SslCertificate[];
 }

@@ -34,28 +34,6 @@ const groups = computed(() => getSubdomainStatistics(subdomains.value));
 <style lang="scss" scoped>
 @use "@/styles" as *;
 
-@mixin status-fill {
-  &[data-status="valid"] {
-    --fill: #{color(brand)};
-  }
-
-  &[data-status="soon"] {
-    --fill: #{color(warn)};
-  }
-
-  &[data-status="expired"] {
-    --fill: #{color(danger)};
-  }
-
-  &[data-status="none"] {
-    --fill: #{color(muted)};
-  }
-
-  &[data-status="pending"] {
-    --fill: #{color(line)};
-  }
-}
-
 section {
   display: grid;
   gap: space(5);
@@ -68,7 +46,7 @@ section {
   height: 0.75rem;
 
   span {
-    @include status-fill;
+    @include certificate-status-fill;
 
     flex-basis: 0;
     min-width: 4px;
@@ -83,7 +61,7 @@ dl {
   margin: 0;
 
   > div {
-    @include status-fill;
+    @include certificate-status-fill;
 
     display: flex;
     flex-direction: column-reverse;

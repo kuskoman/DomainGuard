@@ -9,7 +9,7 @@ interface CheckedHostname {
 
 const LABELS: Record<SubdomainStatus, string> = {
   valid: "Valid",
-  soon: `Expires within ${SOON_DAYS} days`,
+  soon: `Expiring within ${SOON_DAYS} days`,
   expired: "Expired",
   none: "Without a certificate",
   pending: "Waiting for a check",

@@ -19,6 +19,7 @@ export interface ExpiryItem {
   to?: string;
 }
 
+defineSlots<{ details?: (props: { id: string }) => unknown }>();
 const { items, label } = defineProps<{ items: ExpiryItem[]; label: string }>();
 
 const getDetails = ({ expirationDate, lastCheckedAt, createdAt, error, isVerificationPending }: ExpiryItem) => {
@@ -54,6 +55,7 @@ const rows = computed(() =>
           <strong :data-status="item.status">{{ item.daysLeft }}</strong>
           <span>{{ item.details }}</span>
         </div>
+        <div v-if="$slots.details" class="details"><slot :id="item.id" name="details" /></div>
       </li>
     </ul>
   </div>
@@ -111,6 +113,10 @@ li {
 
 .bar {
   grid-area: bar;
+}
+
+.details {
+  grid-column: 1 / -1;
 }
 
 .time {
