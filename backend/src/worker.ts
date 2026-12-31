@@ -10,7 +10,6 @@ const bootstrap = async () => {
   });
   const app = await NestFactory.createApplicationContext(SslWorkerModule, {
     logger: customLogger,
-    bufferLogs: true,
   });
   // lets running jobs finish before the process exits
   app.enableShutdownHooks();
