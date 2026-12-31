@@ -52,29 +52,29 @@ describe(SslWorkerService.name, () => {
   });
 
   describe('refreshDomain', () => {
-    it('should save new hostnames and queue checks of all certificates', async () => {
+    const domainCertificate = { id: '1', hostname: 'example.com' };
+    const wwwCertificate = { id: '2', hostname: 'www.example.com' };
+
+    it('should check known certificates and hostnames found in crt.sh', async () => {
       crtshServiceMock.getHostnames.mockResolvedValue(['example.com', 'www.example.com']);
-      repositoryMock.findNewHostnames.mockResolvedValue(['www.example.com']);
+      repositoryMock.findNewHostnames.mockResolvedValueOnce([]).mockResolvedValueOnce(['www.example.com']);
+      repositoryMock.findCertificatesByDomainId
+        .mockResolvedValueOnce([domainCertificate])
+        .mockResolvedValueOnce([domainCertificate, wwwCertificate]);
 
       await service.refreshDomain(testDomain.id);
-      expect(repositoryMock.findNewHostnames).toHaveBeenCalledWith(testDomain.id, ['example.com', 'www.example.com']);
-      expect(repositoryMock.createMultipleHostnames).toHaveBeenCalledWith(testDomain, ['www.example.com']);
+      expect(repositoryMock.createMultipleHostnames.mock.calls).toEqual([[testDomain, ['www.example.com']]]);
       expect(sslCertificatesServiceMock.queueCertificateCheck.mock.calls).toEqual([['1'], ['2']]);
     });
 
-    it('should not save anything when there are no new hostnames', async () => {
-      crtshServiceMock.getHostnames.mockResolvedValue(['example.com']);
-      repositoryMock.findNewHostnames.mockResolvedValue([]);
-
-      await service.refreshDomain(testDomain.id);
-      expect(repositoryMock.createMultipleHostnames).not.toHaveBeenCalled();
-    });
-
-    it('should check known certificates and throw (to retry the job) when crt.sh fails', async () => {
+    it('should check the domain itself, and throw (to retry the job) when crt.sh fails', async () => {
       crtshServiceMock.getHostnames.mockRejectedValue(new Error('crt.sh error'));
+      repositoryMock.findNewHostnames.mockResolvedValueOnce(['example.com']);
+      repositoryMock.findCertificatesByDomainId.mockResolvedValueOnce([domainCertificate]);
 
       await expect(service.refreshDomain(testDomain.id)).rejects.toThrow('crt.sh error');
-      expect(sslCertificatesServiceMock.queueCertificateCheck).toHaveBeenCalledTimes(2);
+      expect(repositoryMock.createMultipleHostnames).toHaveBeenCalledWith(testDomain, ['example.com']);
+      expect(sslCertificatesServiceMock.queueCertificateCheck.mock.calls).toEqual([['1']]);
     });
   });
 

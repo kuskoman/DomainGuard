@@ -2,7 +2,7 @@ import { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import request from 'supertest';
 import { createTestApp, createTestWorker } from './helpers/createTestApp';
-import { UNKNOWN_DOMAIN_PREFIX } from './helpers/externalServices.mock';
+import { UNKNOWN_DOMAIN_PREFIX, CRTSH_UNAVAILABLE_PREFIX } from './helpers/externalServices.mock';
 import {
   createDomain,
   registerUser,
@@ -145,6 +145,12 @@ describe('Domains (e2e)', () => {
         lastError: 'Connection timed out',
       });
       expect(findCertificate(name)).toMatchObject({ expirationDate: expect.any(String), lastError: null });
+    });
+
+    it('should check certificate of the domain even if crt.sh is not available', async () => {
+      const { id, name } = await createDomain(app, user, uniqueDomain(CRTSH_UNAVAILABLE_PREFIX));
+      const { sslCertificates } = await waitForRefreshedDomain(app, user, id);
+      expect(sslCertificates).toMatchObject([{ hostname: name, expirationDate: expect.any(String) }]);
     });
 
     it('should notify the user about expiring certificates using the queue', async () => {

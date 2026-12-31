@@ -12,6 +12,9 @@ export const UNKNOWN_DOMAIN_PREFIX = 'unknown-';
 /** Hosts with this prefix do not accept connections */
 export const UNREACHABLE_HOSTNAME_PREFIX = 'unreachable.';
 
+/** crt.sh returns errors for domains with this prefix */
+export const CRTSH_UNAVAILABLE_PREFIX = 'crtsh-unavailable-';
+
 const daysFromNow = (days: number) => new Date(Date.now() + days * DAY);
 
 export const domainsExpirationServiceMock = {
@@ -28,7 +31,13 @@ export const domainsExpirationServiceMock = {
 };
 
 export const crtshServiceMock = {
-  getHostnames: async (domain: string) => [domain, `www.${domain}`, `${UNREACHABLE_HOSTNAME_PREFIX}${domain}`],
+  getHostnames: async (domain: string) => {
+    if (domain.startsWith(CRTSH_UNAVAILABLE_PREFIX)) {
+      throw new Error('CRTSH: Exception while querying crt.sh');
+    }
+
+    return [domain, `www.${domain}`, `${UNREACHABLE_HOSTNAME_PREFIX}${domain}`];
+  },
 };
 
 export const sslCheckerServiceMock = {

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
-import { NotificationTopic } from '@prisma/client';
+import { Domain, NotificationTopic } from '@prisma/client';
 import { Queue } from 'bullmq';
 import { SslCertificatesRepository } from '@src/domains/ssl-certificates/ssl-certificates.repository';
 import { SslCertificatesService } from '@src/domains/ssl-certificates/ssl-certificates.service';
@@ -11,6 +11,7 @@ import { SslCheckerService } from './ssl-checker.service';
 
 const DAY = 60 * 60 * 24 * 1000;
 const SEVEN_DAYS = DAY * 7;
+const CRTSH_TIMEOUT = 60 * 1000;
 
 const DEFAULT_CHECK_ERROR = 'Could not connect to the host';
 const CHECK_ERRORS: Record<string, string> = {
@@ -33,23 +34,36 @@ export class SslWorkerService {
     @InjectQueue(NOTIFICATIONS_QUEUE) private readonly notificationsQueue: Queue<NotificationJobData>,
   ) {}
 
-  /** Finds new hostnames of the domain, and queues a check of all its certificates. */
+  /**
+   * Queues a check of all known certificates, and then finds new hostnames of the domain.
+   * crt.sh is often slow or unavailable, so certificate of the domain itself is always checked without it.
+   */
   public async refreshDomain(domainId: string) {
     const domain = await this.sslCertificatesRepository.findDomainById(domainId);
     this.logger.log(`Refreshing SSL certificates for domain: ${domain.name} (ID: ${domain.id})`);
 
-    try {
-      const hostnames = await this.crtshService.getHostnames(domain.name);
-      const newHostnames = await this.sslCertificatesRepository.findNewHostnames(domain.id, hostnames);
-      if (newHostnames.length > 0) {
-        await this.sslCertificatesRepository.createMultipleHostnames(domain, newHostnames);
-      }
-      this.logger.log(`Found ${newHostnames.length} new hostnames for domain: ${domain.name}`);
-    } finally {
-      // already known certificates have to be checked even if crt.sh is not available
-      const certificates = await this.sslCertificatesRepository.findCertificatesByDomainId(domain.id);
-      await Promise.all(certificates.map(({ id }) => this.sslCertificatesService.queueCertificateCheck(id)));
+    await this.saveNewHostnames(domain, [domain.name]);
+    const knownCertificates = await this.sslCertificatesRepository.findCertificatesByDomainId(domain.id);
+    await this.queueChecks(knownCertificates);
+
+    const hostnames = await this.crtshService.getHostnames(domain.name, { axiosConfig: { timeout: CRTSH_TIMEOUT } });
+    const newHostnames = await this.saveNewHostnames(domain, hostnames);
+    this.logger.log(`Found ${newHostnames.length} new hostnames for domain: ${domain.name}`);
+
+    const certificates = await this.sslCertificatesRepository.findCertificatesByDomainId(domain.id);
+    await this.queueChecks(certificates.filter(({ hostname }) => newHostnames.includes(hostname)));
+  }
+
+  private async saveNewHostnames(domain: Domain, hostnames: string[]) {
+    const newHostnames = await this.sslCertificatesRepository.findNewHostnames(domain.id, hostnames);
+    if (newHostnames.length > 0) {
+      await this.sslCertificatesRepository.createMultipleHostnames(domain, newHostnames);
     }
+    return newHostnames;
+  }
+
+  private async queueChecks(certificates: { id: string }[]) {
+    await Promise.all(certificates.map(({ id }) => this.sslCertificatesService.queueCertificateCheck(id)));
   }
 
   public async checkCertificate(certificateId: string) {
