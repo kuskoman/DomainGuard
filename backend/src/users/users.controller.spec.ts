@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { LoggedGuard } from '@src/auth/guards/logged.guard';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
@@ -27,6 +28,8 @@ describe(UsersController.name, () => {
       controllers: [UsersController],
       providers: [{ provide: UsersService, useValue: usersServiceMock }],
     })
+      .overrideGuard(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
       .overrideGuard(LoggedGuard)
       .useValue({ canActivate: () => true })
       .compile();

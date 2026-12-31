@@ -1,7 +1,8 @@
-import { Body, Controller, Logger, Post, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Logger, Post, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { UserLoginDto } from './dto/userLoginDto';
 import { AuthService } from './auth.service';
 import { ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { LoginResponseDto } from './dto/loginResponseDto';
 
 @ApiTags('auth')
@@ -11,6 +12,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @ApiCreatedResponse({ type: LoginResponseDto })
+  @UseGuards(ThrottlerGuard)
   @Post('login')
   async login(@Body() loginDto: UserLoginDto): Promise<LoginResponseDto> {
     this.logger.debug(`Login attempt for ${loginDto.email}`);

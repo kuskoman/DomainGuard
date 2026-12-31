@@ -80,8 +80,7 @@ describe('Auth (e2e)', () => {
       await request(app.getHttpServer()).post('/api/auth/login').send({}).expect(400);
     });
 
-    // BUG: responds with 404, which reveals whether an account exists
-    it.failing('should respond with 401 when the user does not exist', async () => {
+    it('should respond with 401 when the user does not exist', async () => {
       const { status } = await request(app.getHttpServer())
         .post('/api/auth/login')
         .send({ email: uniqueEmail(), password: TEST_PASSWORD });

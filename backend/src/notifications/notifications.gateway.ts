@@ -29,6 +29,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
         throw new UnauthorizedException('Invalid session token');
       }
 
+      client.data = session;
       client.join(session.userId); // Add the client to a room identified by their userId
       this.logger.log(`User connected: ${session.userId} (Socket: ${client.id})`);
     } catch (error: unknown) {
@@ -48,8 +49,23 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
     const { userId } = notification;
     const notificationDto = new GetNotificationDto(notification);
     const server = this.getServer();
+    await this.disconnectInactiveSessions(server, userId);
     this.logger.verbose(`Sending notification to user: ${userId}`);
     server.to(userId).emit('notification', notificationDto);
+  }
+
+  /** Token is verified only when the client connects, so its session could have expired or been deleted since then. */
+  private async disconnectInactiveSessions(server: Server, userId: string) {
+    const sockets = await server.in(userId).fetchSockets();
+    await Promise.all(
+      sockets.map(async (socket) => {
+        const isActive = await this.sessionsService.isSessionActive(userId, socket.data.sessionId);
+        if (!isActive) {
+          this.logger.log(`Disconnecting inactive session of user ${userId} (Socket: ${socket.id})`);
+          socket.disconnect();
+        }
+      }),
+    );
   }
 
   private getServer() {

@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, MinLength } from 'class-validator';
-
-const MIN_PASSWORD_LENGTH = 6;
+import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNewPassword } from '../decorators/isNewPassword.decorator';
 
 export class UserChangePasswordDto {
   @IsString()
@@ -9,8 +8,7 @@ export class UserChangePasswordDto {
   @ApiProperty({ example: 'testPassword' })
   currentPassword!: string;
 
-  @IsString()
-  @MinLength(MIN_PASSWORD_LENGTH)
+  @IsNewPassword()
   @ApiProperty({ example: 'newTestPassword' })
   newPassword!: string;
 }

@@ -5,6 +5,7 @@ import { UserResponseDto } from './dto/user-response.dto';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { LoggedGuard } from '@src/auth/guards/logged.guard';
 import { UserId } from '@src/auth/decorators/userId.decorator';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { SessionId } from '@src/auth/decorators/sessionId.decorator';
 import { UserUpdateDto } from './dto/user-update.dto';
 import { UserChangePasswordDto } from './dto/user-change-password.dto';
@@ -17,9 +18,10 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @ApiCreatedResponse({ type: UserRegisterResponseDto })
+  @UseGuards(ThrottlerGuard)
   @Post('register')
-  async register(@Body() registerDto: UserRegisterDto): Promise<UserRegisterResponseDto> {
-    const { user, accessToken } = await this.usersService.registerUser(registerDto);
+  async register(@Body() { email, password }: UserRegisterDto): Promise<UserRegisterResponseDto> {
+    const { user, accessToken } = await this.usersService.registerUser({ email, password });
     return new UserRegisterResponseDto(user, accessToken);
   }
 
@@ -39,7 +41,7 @@ export class UsersController {
     return new UserResponseDto(user);
   }
 
-  @UseGuards(LoggedGuard)
+  @UseGuards(ThrottlerGuard, LoggedGuard)
   @ApiOkResponse({ description: 'Changes the password and removes all other sessions' })
   @Patch('me/password')
   async changePassword(
@@ -50,7 +52,7 @@ export class UsersController {
     await this.usersService.changePassword(userId, sessionId, currentPassword, newPassword);
   }
 
-  @UseGuards(LoggedGuard)
+  @UseGuards(ThrottlerGuard, LoggedGuard)
   @ApiOkResponse({ description: 'Removes the account with all its data' })
   @Delete('me')
   async deleteAccount(@UserId() userId: string, @Body() { password }: UserDeleteDto) {

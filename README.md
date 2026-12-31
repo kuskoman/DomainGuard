@@ -33,6 +33,9 @@ yarn start:worker:dev
 In production both processes use the same Docker image, the worker is started with `yarn start:worker`
 command. It can be scaled independently of the API.
 
+Login and registration are limited to `AUTH_RATE_LIMIT` attempts per minute for each IP address. When the API is
+behind a proxy, `TRUST_PROXY` has to be set (e.g. `1` for a single ingress), otherwise all clients share the limit.
+
 To make a registered user an admin, run `yarn build && yarn admin:grant user@example.com`.
 
 After starting backend you can start frontend application:

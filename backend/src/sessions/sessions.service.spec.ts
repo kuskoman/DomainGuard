@@ -252,4 +252,22 @@ describe(SessionsService.name, () => {
       expect(redisServiceMock.del.mock.calls).toEqual([['session:testUserId:session2']]);
     });
   });
+
+  describe('isSessionActive', () => {
+    it.each([
+      [1, true],
+      [0, false],
+    ])('should check if the session exists (%s)', async (exists, expected) => {
+      redisServiceMock.exists.mockResolvedValueOnce(exists);
+      await expect(service.isSessionActive('testUserId', 'session1')).resolves.toBe(expected);
+      expect(redisServiceMock.exists).toHaveBeenLastCalledWith('session:testUserId:session1');
+    });
+  });
+
+  it.each(['', 'user', 'user:session', 'user:session:', 'user:session:secret:other'])(
+    'should reject a malformed token "%s"',
+    async (token) => {
+      await expect(service.retrieveSession(Buffer.from(token).toString('base64'))).resolves.toBeNull();
+    },
+  );
 });

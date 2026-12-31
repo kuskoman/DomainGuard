@@ -34,7 +34,7 @@ export const crtshServiceMock = {
 export const sslCheckerServiceMock = {
   checkSslExpiration: async (hostname: string) => {
     if (hostname.startsWith(UNREACHABLE_HOSTNAME_PREFIX)) {
-      throw new Error('Connection timed out');
+      throw Object.assign(new Error('Connection timed out'), { code: 'ETIMEDOUT' });
     }
 
     return daysFromNow(CERTIFICATE_EXPIRES_IN_DAYS);

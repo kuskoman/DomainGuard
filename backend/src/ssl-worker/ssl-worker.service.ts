@@ -12,6 +12,13 @@ import { SslCheckerService } from './ssl-checker.service';
 const DAY = 60 * 60 * 24 * 1000;
 const SEVEN_DAYS = DAY * 7;
 
+const DEFAULT_CHECK_ERROR = 'Could not connect to the host';
+const CHECK_ERRORS: Record<string, string> = {
+  ENOTFOUND: 'Hostname not found',
+  ECONNREFUSED: 'Connection refused',
+  ETIMEDOUT: 'Connection timed out',
+};
+
 @Injectable()
 export class SslWorkerService {
   private readonly logger = new Logger(SslWorkerService.name);
@@ -58,9 +65,9 @@ export class SslWorkerService {
       expirationDate = await this.sslCheckerService.checkSslExpiration(hostname);
     } catch (error) {
       // hostnames found in crt.sh are often not available publicly, so this is not an exceptional situation
-      const { message } = error as Error;
+      const { message, code } = error as NodeJS.ErrnoException;
       this.logger.warn(`Could not check certificate of ${hostname}: ${message}`);
-      await this.sslCertificatesRepository.updateLastError(certificateId, message);
+      await this.sslCertificatesRepository.updateLastError(certificateId, this.getPublicError(code));
       return;
     }
 
@@ -71,6 +78,11 @@ export class SslWorkerService {
       await this.queueNotification(domain.userId, hostname, expirationDate);
       await this.sslCertificatesRepository.updateLastNotifiedAt(certificateId);
     }
+  }
+
+  /** Original messages contain IP addresses, which could reveal the internal network, so they are only logged. */
+  private getPublicError(code?: string): string {
+    return (code && CHECK_ERRORS[code]) || DEFAULT_CHECK_ERROR;
   }
 
   private wasNotRecentlyNotified(lastNotifiedAt: Date | null): boolean {

@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { UsersService } from '@src/users/users.service';
 import { EncryptionService } from '@src/encryption/encryption.service';
@@ -66,9 +67,15 @@ describe(AuthService.name, () => {
       expect(encryptionServiceMock.compare).toHaveBeenCalledWith('password', mockUser.passwordDigest);
     });
 
-    it('should throw an error if the user is not found', async () => {
-      usersServiceMock.findUserByEmail.mockResolvedValueOnce(null);
-      await expect(authService.validateUser('nonexistent@example.com', 'password')).rejects.toThrow();
+    it('should return null and still compare the password if the user is not found', async () => {
+      usersServiceMock.findUserByEmail.mockRejectedValueOnce(new NotFoundException());
+      await expect(authService.validateUser('nonexistent@example.com', 'password')).resolves.toBeNull();
+      expect(encryptionServiceMock.compare).toHaveBeenCalledWith('password', expect.stringMatching(/^\$2b\$10\$/));
+    });
+
+    it('should throw an error if the user cannot be fetched', async () => {
+      usersServiceMock.findUserByEmail.mockRejectedValueOnce(new Error('Database error'));
+      await expect(authService.validateUser('test@example.com', 'password')).rejects.toThrow('Database error');
     });
   });
 

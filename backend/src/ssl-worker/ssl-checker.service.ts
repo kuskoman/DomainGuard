@@ -29,7 +29,9 @@ export class SslCheckerService {
         resolve(new Date(validTo));
       });
 
-      socket.on('timeout', () => socket.destroy(new Error('Connection timed out')));
+      socket.on('timeout', () =>
+        socket.destroy(Object.assign(new Error('Connection timed out'), { code: 'ETIMEDOUT' })),
+      );
       socket.on('error', reject);
     });
   }

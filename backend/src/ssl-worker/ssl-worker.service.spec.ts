@@ -87,11 +87,16 @@ describe(SslWorkerService.name, () => {
       expect(repositoryMock.updateCertificateExpirationDate).toHaveBeenCalledWith('1', expirationDate);
     });
 
-    it('should save the reason when the host is unreachable', async () => {
-      sslCheckerServiceMock.checkSslExpiration.mockRejectedValue(new Error('ENOTFOUND'));
+    it.each([
+      ['ENOTFOUND', 'Hostname not found'],
+      ['ECONNREFUSED', 'Connection refused'],
+      ['OTHER', 'Could not connect to the host'],
+    ])('should save the reason without internal details when the host is unreachable (%s)', async (code, reason) => {
+      const error = Object.assign(new Error('connect 10.0.0.5:443'), { code });
+      sslCheckerServiceMock.checkSslExpiration.mockRejectedValue(error);
 
       await expect(service.checkCertificate('1')).resolves.toBeUndefined();
-      expect(repositoryMock.updateLastError).toHaveBeenCalledWith('1', 'ENOTFOUND');
+      expect(repositoryMock.updateLastError).toHaveBeenCalledWith('1', reason);
       expect(repositoryMock.updateCertificateExpirationDate).not.toHaveBeenCalled();
     });
 

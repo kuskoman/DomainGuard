@@ -1,7 +1,9 @@
-import { INestApplication, INestApplicationContext, ValidationPipe } from '@nestjs/common';
+import { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from '@src/app.module';
 import { DomainsExpirationService } from '@src/domains/domains-expiration/domains-expiration.service';
+import { configureApp } from '@src/configureApp';
 import { CrtshService } from '@src/lib/crtsh/crtsh.service';
 import { SslCheckerService } from '@src/ssl-worker/ssl-checker.service';
 import { SslWorkerModule } from '@src/ssl-worker/ssl-worker.module';
@@ -16,10 +18,9 @@ export const createTestApp = async (): Promise<INestApplication> => {
     .useValue(domainsExpirationServiceMock)
     .compile();
 
-  const app = module.createNestApplication();
+  const app = module.createNestApplication<NestExpressApplication>();
   app.enableCors();
-  app.setGlobalPrefix('api');
-  app.useGlobalPipes(new ValidationPipe());
+  configureApp(app);
 
   return app;
 };

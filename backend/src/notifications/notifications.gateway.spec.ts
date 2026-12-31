@@ -8,7 +8,7 @@ import { NotificationsGateway } from './notifications.gateway';
 describe(NotificationsGateway.name, () => {
   let gateway: NotificationsGateway;
 
-  const sessionsServiceMock = { retrieveSession: jest.fn() };
+  const sessionsServiceMock = { retrieveSession: jest.fn(), isSessionActive: jest.fn() };
   const createClient = (token?: string) => ({
     id: 'client-id',
     handshake: { auth: { token } },
@@ -63,12 +63,21 @@ describe(NotificationsGateway.name, () => {
   describe('sendNotification', () => {
     const testNotification = { id: '1', userId: 'test-user-id', message: 'test' } as Notification;
 
-    it('should emit the notification only to the room of the user', async () => {
+    it('should emit the notification only to active sessions of the user', async () => {
       const emit = jest.fn();
-      const server = { to: jest.fn(() => ({ emit })) };
+      const createSocket = (sessionId: string) => ({ data: { sessionId }, disconnect: jest.fn() });
+      const activeSocket = createSocket('active');
+      const inactiveSocket = createSocket('inactive');
+      sessionsServiceMock.isSessionActive.mockImplementation(async (_userId, sessionId) => sessionId === 'active');
+      const server = {
+        in: jest.fn(() => ({ fetchSockets: async () => [activeSocket, inactiveSocket] })),
+        to: jest.fn(() => ({ emit })),
+      };
       Object.assign(gateway, { server });
 
       await gateway.sendNotification(testNotification);
+      expect(activeSocket.disconnect).not.toHaveBeenCalled();
+      expect(inactiveSocket.disconnect).toHaveBeenCalled();
       expect(server.to).toHaveBeenCalledWith('test-user-id');
       expect(emit).toHaveBeenCalledWith('notification', new GetNotificationDto(testNotification));
     });

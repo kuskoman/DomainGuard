@@ -12,6 +12,8 @@ import { RedisModule } from './lib/redis/redis.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { QueueModule } from './lib/queue/queue.module';
+import { minutes, ThrottlerModule } from '@nestjs/throttler';
+import { BaseConfig, baseConfig } from './config/base.config';
 import { AdminModule } from './admin/admin.module';
 
 @Module({
@@ -28,6 +30,11 @@ import { AdminModule } from './admin/admin.module';
     SessionsModule,
     NotificationsModule,
     ScheduleModule.forRoot(),
+    // applied only to endpoints that verify passwords, see usages of ThrottlerGuard
+    ThrottlerModule.forRootAsync({
+      inject: [baseConfig.KEY],
+      useFactory: ({ authRateLimit }: BaseConfig) => [{ ttl: minutes(1), limit: authRateLimit }],
+    }),
     QueueModule,
     AdminModule,
   ],

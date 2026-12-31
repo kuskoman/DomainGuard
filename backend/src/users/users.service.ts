@@ -69,8 +69,10 @@ export class UsersService {
       throw new NotFoundException(`User with id ${id} not found`);
     }
 
+    // the user is deleted first, so a new session cannot be created in the meantime
+    const deletedUser = await this.db.user.delete({ where: { id } });
     await this.sessionsService.deleteAllSessionsForUser(id);
-    return this.db.user.delete({ where: { id } });
+    return deletedUser;
   }
 
   public async changePassword(id: string, sessionId: string, currentPassword: string, newPassword: string) {
