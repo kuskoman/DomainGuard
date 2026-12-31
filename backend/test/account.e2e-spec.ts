@@ -36,6 +36,8 @@ describe('Account (e2e)', () => {
         firstName: 'Jan',
         lastName: 'Kowalski',
         role: 'USER',
+        isEmailVerified: false,
+        emailNotifications: true,
       });
     });
 

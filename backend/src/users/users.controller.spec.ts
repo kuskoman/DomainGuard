@@ -14,6 +14,8 @@ describe(UsersController.name, () => {
     firstName: 'Test',
     lastName: null,
     role: 'USER',
+    emailVerifiedAt: null,
+    emailNotifications: true,
   };
   const usersServiceMock = {
     registerUser: jest.fn().mockResolvedValue({ user: testUser, accessToken: 'token' }),
@@ -57,13 +59,19 @@ describe(UsersController.name, () => {
         firstName: testUser.firstName,
         lastName: testUser.lastName,
         role: 'USER',
+        isEmailVerified: false,
+        emailNotifications: true,
       });
     });
 
     it('should update only names', async () => {
-      const updateDto = { firstName: 'Jan', lastName: 'Kowalski', role: 'ADMIN' };
+      const updateDto = { firstName: 'Jan', lastName: 'Kowalski', emailNotifications: false, role: 'ADMIN' };
       await controller.update(testUser.id, updateDto);
-      expect(usersServiceMock.updateUser).toHaveBeenCalledWith(testUser.id, { firstName: 'Jan', lastName: 'Kowalski' });
+      expect(usersServiceMock.updateUser).toHaveBeenCalledWith(testUser.id, {
+        firstName: 'Jan',
+        lastName: 'Kowalski',
+        emailNotifications: false,
+      });
     });
 
     it('should change the password', async () => {

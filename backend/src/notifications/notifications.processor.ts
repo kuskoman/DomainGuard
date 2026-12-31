@@ -12,6 +12,6 @@ export class NotificationsProcessor extends WorkerHost {
   }
 
   public async process({ data: { userId, data } }: Job<NotificationJobData>) {
-    await this.notificationsService.createNotification(userId, data);
+    await this.notificationsService.createNotification(userId, data, { sendEmail: true });
   }
 }

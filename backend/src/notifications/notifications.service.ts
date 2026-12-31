@@ -1,7 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { NotificationsRepository } from './notifications.repository';
-import { NotificationCreateData } from './notifications.interfaces';
+import { NotificationCreateData, NotificationOptions } from './notifications.interfaces';
 import { NotificationsGateway } from './notifications.gateway';
+import { EmailsService } from '@src/emails/emails.service';
 import { Notification } from '@prisma/client';
 
 @Injectable()
@@ -10,14 +11,25 @@ export class NotificationsService {
   constructor(
     private readonly notificationsRepository: NotificationsRepository,
     private readonly notificationsGateway: NotificationsGateway,
+    private readonly emailsService: EmailsService,
   ) {}
 
-  public async createNotification(userId: string, data: NotificationCreateData) {
-    const notification = await this.notificationsRepository.createNotification(userId, data);
+  public async createNotification(
+    userId: string,
+    data: NotificationCreateData,
+    { sendEmail = false }: NotificationOptions = {},
+  ) {
+    const notification = await this.notificationsRepository.createNotification(userId, data, sendEmail);
     try {
       await this.sendNotificationUsingGateway(notification);
     } catch (error) {
       this.logger.error(`Error sending notification: ${JSON.stringify(error)}`);
+    }
+
+    if (sendEmail) {
+      await this.emailsService
+        .queueNotificationsDigest(userId)
+        .catch((error: Error) => this.logger.error(`Error queueing email: ${error.message}`));
     }
 
     return notification;

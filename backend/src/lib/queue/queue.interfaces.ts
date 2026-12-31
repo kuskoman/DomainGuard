@@ -21,3 +21,21 @@ export interface NotificationJobData {
   userId: string;
   data: NotificationCreateData;
 }
+
+export enum EmailsJob {
+  PasswordReset = 'password-reset',
+  EmailVerification = 'email-verification',
+  /** Sends all notifications of the user that wait for being sent */
+  NotificationsDigest = 'notifications-digest',
+}
+
+export interface TokenEmailJobData {
+  email: string;
+  token: string;
+}
+
+export interface NotificationsDigestJobData {
+  userId: string;
+}
+
+export type EmailsJobData = TokenEmailJobData | NotificationsDigestJobData;

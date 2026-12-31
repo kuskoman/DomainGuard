@@ -7,6 +7,8 @@ export class UserResponseDto {
     this.firstName = user.firstName;
     this.lastName = user.lastName;
     this.role = user.role;
+    this.isEmailVerified = !!user.emailVerifiedAt;
+    this.emailNotifications = user.emailNotifications;
   }
 
   email: string;
@@ -14,4 +16,6 @@ export class UserResponseDto {
   firstName: string | null;
   lastName: string | null;
   role: UserRole;
+  isEmailVerified: boolean;
+  emailNotifications: boolean;
 }

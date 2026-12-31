@@ -6,16 +6,26 @@ import { DomainsExpirationService } from '@src/domains/domains-expiration/domain
 import { configureApp } from '@src/configureApp';
 import { CrtshService } from '@src/lib/crtsh/crtsh.service';
 import { SslCheckerService } from '@src/ssl-worker/ssl-checker.service';
-import { SslWorkerModule } from '@src/ssl-worker/ssl-worker.module';
-import { crtshServiceMock, domainsExpirationServiceMock, sslCheckerServiceMock } from './externalServices.mock';
+import { MailerService } from '@src/emails/mailer.service';
+import { DomainsOwnershipService } from '@src/domains/domains-ownership/domains-ownership.service';
+import { WorkerModule } from '@src/worker.module';
+import {
+  domainsOwnershipServiceMock,
+  mailerServiceMock,
+  crtshServiceMock,
+  domainsExpirationServiceMock,
+  sslCheckerServiceMock,
+} from './externalServices.mock';
 
-/** Creates the real API (configured as in main.ts), replacing only calls to whois. */
+/** Creates the real API (configured as in main.ts), replacing only calls to registries and DNS. */
 export const createTestApp = async (): Promise<INestApplication> => {
   const module: TestingModule = await Test.createTestingModule({
     imports: [AppModule],
   })
     .overrideProvider(DomainsExpirationService)
     .useValue(domainsExpirationServiceMock)
+    .overrideProvider(DomainsOwnershipService)
+    .useValue(domainsOwnershipServiceMock)
     .compile();
 
   const app = module.createNestApplication<NestExpressApplication>();
@@ -25,15 +35,17 @@ export const createTestApp = async (): Promise<INestApplication> => {
   return app;
 };
 
-/** Creates the real SSL worker (as in worker.ts), replacing only calls to crt.sh and monitored hosts. */
+/** Creates the real worker (as in worker.ts), replacing only calls to crt.sh, monitored hosts and SMTP. */
 export const createTestWorker = async (): Promise<INestApplicationContext> => {
   const module: TestingModule = await Test.createTestingModule({
-    imports: [SslWorkerModule],
+    imports: [WorkerModule],
   })
     .overrideProvider(CrtshService)
     .useValue(crtshServiceMock)
     .overrideProvider(SslCheckerService)
     .useValue(sslCheckerServiceMock)
+    .overrideProvider(MailerService)
+    .useValue(mailerServiceMock)
     .compile();
 
   return await module.init();

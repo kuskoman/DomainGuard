@@ -28,7 +28,15 @@ describe('Auth (e2e)', () => {
         .set('Authorization', `Bearer ${body.accessToken}`)
         .expect(200);
 
-      expect(me).toEqual({ id: body.user.id, email, firstName: null, lastName: null, role: 'USER' });
+      expect(me).toEqual({
+        id: body.user.id,
+        email,
+        firstName: null,
+        lastName: null,
+        role: 'USER',
+        isEmailVerified: false,
+        emailNotifications: true,
+      });
     });
 
     it('should reject an email that is already taken', async () => {

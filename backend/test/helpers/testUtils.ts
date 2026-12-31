@@ -14,8 +14,7 @@ export interface TestUser {
   auth: { Authorization: string };
 }
 
-export const registerUser = async (app: INestApplication): Promise<TestUser> => {
-  const email = uniqueEmail();
+export const registerUser = async (app: INestApplication, email = uniqueEmail()): Promise<TestUser> => {
   const { body } = await request(app.getHttpServer())
     .post('/api/users/register')
     .send({ email, password: TEST_PASSWORD })

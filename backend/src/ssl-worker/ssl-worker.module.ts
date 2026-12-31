@@ -14,7 +14,6 @@ import { SslWorkerCronService } from './ssl-worker.cron.service';
 import { SslWorkerProcessor } from './ssl-worker.processor';
 import { SslWorkerService } from './ssl-worker.service';
 
-/** Root module of the process started from src/worker.ts */
 @Module({
   imports: [
     AppConfigModule,

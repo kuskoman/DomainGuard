@@ -19,6 +19,6 @@ describe(NotificationsProcessor.name, () => {
   it('should create a notification', async () => {
     const data = { message: 'test', topic: 'SSL_EXPIRATION' };
     await processor.process({ data: { userId: '1', data } } as Job);
-    expect(notificationsServiceMock.createNotification).toHaveBeenCalledWith('1', data);
+    expect(notificationsServiceMock.createNotification).toHaveBeenCalledWith('1', data, { sendEmail: true });
   });
 });

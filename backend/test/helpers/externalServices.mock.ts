@@ -1,3 +1,4 @@
+import { EmailMessage } from '@src/emails/mailer.service';
 import { ExpirationMetadata } from '@src/domains/domains-expiration/domain-expiration.interfaces';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -47,5 +48,19 @@ export const sslCheckerServiceMock = {
     }
 
     return daysFromNow(CERTIFICATE_EXPIRES_IN_DAYS);
+  },
+};
+
+export const domainsOwnershipServiceMock = {
+  /** TXT records by domain names */
+  records: new Map<string, string>(),
+  hasVerificationRecord: async (domain: string, token: string) =>
+    domainsOwnershipServiceMock.records.get(domain) === token,
+};
+
+export const mailerServiceMock = {
+  sentEmails: [] as EmailMessage[],
+  send: async (email: EmailMessage) => {
+    mailerServiceMock.sentEmails.push(email);
   },
 };

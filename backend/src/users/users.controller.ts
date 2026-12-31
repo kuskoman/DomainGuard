@@ -36,8 +36,11 @@ export class UsersController {
   @UseGuards(LoggedGuard)
   @ApiOkResponse({ type: UserResponseDto })
   @Patch('me')
-  async update(@UserId() userId: string, @Body() { firstName, lastName }: UserUpdateDto): Promise<UserResponseDto> {
-    const user = await this.usersService.updateUser(userId, { firstName, lastName });
+  async update(
+    @UserId() userId: string,
+    @Body() { firstName, lastName, emailNotifications }: UserUpdateDto,
+  ): Promise<UserResponseDto> {
+    const user = await this.usersService.updateUser(userId, { firstName, lastName, emailNotifications });
     return new UserResponseDto(user);
   }
 
@@ -50,6 +53,13 @@ export class UsersController {
     @Body() { currentPassword, newPassword }: UserChangePasswordDto,
   ) {
     await this.usersService.changePassword(userId, sessionId, currentPassword, newPassword);
+  }
+
+  @UseGuards(ThrottlerGuard, LoggedGuard)
+  @ApiCreatedResponse({ description: 'Sends a new link that verifies the email' })
+  @Post('me/verification-email')
+  async sendVerificationEmail(@UserId() userId: string) {
+    await this.usersService.sendVerificationEmail(userId);
   }
 
   @UseGuards(ThrottlerGuard, LoggedGuard)

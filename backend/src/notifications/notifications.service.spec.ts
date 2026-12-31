@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { EmailsService } from '@src/emails/emails.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { NotificationsRepository } from './notifications.repository';
 import { NotificationsService } from './notifications.service';
@@ -21,12 +22,15 @@ describe(NotificationsService.name, () => {
   };
   const gatewayMock = { sendNotification: jest.fn() };
 
+  const emailsServiceMock = { queueNotificationsDigest: jest.fn().mockResolvedValue(undefined) };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NotificationsService,
         { provide: NotificationsRepository, useValue: repositoryMock },
         { provide: NotificationsGateway, useValue: gatewayMock },
+        { provide: EmailsService, useValue: emailsServiceMock },
       ],
     }).compile();
 
@@ -40,7 +44,7 @@ describe(NotificationsService.name, () => {
   describe('createNotification', () => {
     it('should save and send the notification', async () => {
       await expect(service.createNotification(userId, createData)).resolves.toEqual(testNotification);
-      expect(repositoryMock.createNotification).toHaveBeenCalledWith(userId, createData);
+      expect(repositoryMock.createNotification).toHaveBeenCalledWith(userId, createData, false);
       expect(gatewayMock.sendNotification).toHaveBeenCalledWith(testNotification);
     });
 
@@ -81,5 +85,24 @@ describe(NotificationsService.name, () => {
     expect(repositoryMock.findAll).toHaveBeenCalledWith(userId);
     expect(repositoryMock.findUnreadNotifications).toHaveBeenCalledWith(userId);
     expect(repositoryMock.markAllAsRead).toHaveBeenCalledWith(userId);
+  });
+
+  describe('emails', () => {
+    it('should queue an email only when it is requested', async () => {
+      emailsServiceMock.queueNotificationsDigest.mockClear();
+      await service.createNotification(userId, createData);
+      expect(emailsServiceMock.queueNotificationsDigest).not.toHaveBeenCalled();
+
+      await service.createNotification(userId, createData, { sendEmail: true });
+      expect(repositoryMock.createNotification).toHaveBeenLastCalledWith(userId, createData, true);
+      expect(emailsServiceMock.queueNotificationsDigest).toHaveBeenCalledWith(userId);
+    });
+
+    it('should create a notification even if the email cannot be queued', async () => {
+      emailsServiceMock.queueNotificationsDigest.mockRejectedValueOnce(new Error('Redis error'));
+      await expect(service.createNotification(userId, createData, { sendEmail: true })).resolves.toEqual(
+        testNotification,
+      );
+    });
   });
 });

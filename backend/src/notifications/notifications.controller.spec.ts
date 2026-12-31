@@ -15,6 +15,7 @@ describe(NotificationsController.name, () => {
     message: 'test',
     topic: 'DOMAIN_EXPIRATION',
     status: 'UNREAD',
+    isEmailPending: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

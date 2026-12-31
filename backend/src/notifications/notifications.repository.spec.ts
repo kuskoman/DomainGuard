@@ -31,7 +31,7 @@ describe(NotificationsRepository.name, () => {
   it('should create a notification connected to the user', async () => {
     await repository.createNotification(userId, { message: 'test', topic: 'SSL_EXPIRATION' });
     expect(mockDbService.notification.create).toHaveBeenCalledWith({
-      data: { message: 'test', topic: 'SSL_EXPIRATION', user: { connect: { id: userId } } },
+      data: { message: 'test', topic: 'SSL_EXPIRATION', isEmailPending: false, user: { connect: { id: userId } } },
     });
   });
 
