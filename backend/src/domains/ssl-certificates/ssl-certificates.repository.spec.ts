@@ -145,6 +145,7 @@ describe(SslCertificatesRepository.name, () => {
           { domainId: testDomain.id, hostname: 'a.example.com' },
           { domainId: testDomain.id, hostname: 'b.example.com' },
         ],
+        skipDuplicates: true,
       });
     });
   });

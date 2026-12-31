@@ -91,6 +91,7 @@ const testDomain = {
   name: 'example.com',
   userId: 'test-user-id',
   lastNotifiedAt: new Date(),
+  isVerificationPending: false,
 };
 
 const testDomainWithCertificates = {
@@ -106,6 +107,7 @@ const testDomainWithCertificates = {
       updatedAt: new Date(),
       lastNotifiedAt: new Date(),
       lastError: null,
+      isManual: false,
     },
   ],
 };
@@ -116,6 +118,7 @@ const testExpirationDateDomain = {
 };
 
 const domainsServiceMock = {
+  isVerificationPending: jest.fn().mockReturnValue(false),
   create: jest.fn().mockResolvedValue(testDomain),
   findAllWithUser: jest.fn().mockResolvedValue([testDomain]),
   findOneWithUser: jest.fn().mockResolvedValue(testDomainWithCertificates),

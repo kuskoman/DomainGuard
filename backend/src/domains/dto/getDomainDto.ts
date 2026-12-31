@@ -21,6 +21,15 @@ export class GetDomainDto implements Omit<Domain, 'lastNotifiedAt'> {
   @ApiProperty({ type: () => Date, required: false })
   lastCheckedAt: Date | null = null;
 
+  @ApiProperty({ description: 'Value of the TXT record that proves ownership' })
+  verificationToken!: string;
+
+  @ApiProperty({ type: () => Date, required: false })
+  verifiedAt: Date | null = null;
+
+  @ApiProperty({ description: 'The domain is not checked until its ownership is verified' })
+  isVerificationPending!: boolean;
+
   @ApiProperty({ type: () => Date })
   createdAt!: Date;
 

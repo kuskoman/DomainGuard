@@ -16,7 +16,7 @@ export class DomainsRepository {
     const { name, userId } = input;
 
     const existingDomain = await this.db.domain.findFirst({
-      where: { name },
+      where: { name, userId },
     });
 
     if (existingDomain) {
@@ -123,6 +123,13 @@ export class DomainsRepository {
     return await this.db.domain.update({
       where: { id },
       data: { expirationDate, renewalDate, lastCheckedAt: new Date() },
+    });
+  }
+
+  public async markAsVerified(id: string) {
+    return await this.db.domain.update({
+      where: { id },
+      data: { verifiedAt: new Date() },
     });
   }
 

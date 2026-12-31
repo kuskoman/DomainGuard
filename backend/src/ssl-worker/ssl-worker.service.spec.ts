@@ -1,5 +1,6 @@
 import { getQueueToken } from '@nestjs/bullmq';
 import { Test, TestingModule } from '@nestjs/testing';
+import { domainsConfig } from '@src/config/domains.config';
 import { SslCertificatesRepository } from '@src/domains/ssl-certificates/ssl-certificates.repository';
 import { SslCertificatesService } from '@src/domains/ssl-certificates/ssl-certificates.service';
 import { CrtshService } from '@src/lib/crtsh/crtsh.service';
@@ -13,7 +14,7 @@ describe(SslWorkerService.name, () => {
   const DAY = 24 * 60 * 60 * 1000;
   const daysFromNow = (days: number) => new Date(Date.now() + days * DAY);
 
-  const testDomain = { id: 'domain-1', name: 'example.com', userId: 'test-user-id' };
+  const testDomain = { id: 'domain-1', name: 'example.com', userId: 'test-user-id', verifiedAt: new Date() };
   const testCertificate = { id: '1', hostname: 'example.com', lastNotifiedAt: null, domain: testDomain };
 
   const crtshServiceMock = { getHostnames: jest.fn() };
@@ -45,6 +46,7 @@ describe(SslWorkerService.name, () => {
         { provide: SslCertificatesRepository, useValue: repositoryMock },
         { provide: SslCertificatesService, useValue: sslCertificatesServiceMock },
         { provide: getQueueToken(NOTIFICATIONS_QUEUE), useValue: notificationsQueueMock },
+        { provide: domainsConfig.KEY, useValue: { verificationRequired: true } },
       ],
     }).compile();
 
@@ -56,13 +58,22 @@ describe(SslWorkerService.name, () => {
     const wwwCertificate = { id: '2', hostname: 'www.example.com' };
 
     it('should check known certificates and hostnames found in crt.sh', async () => {
-      crtshServiceMock.getHostnames.mockResolvedValue(['example.com', 'www.example.com']);
+      crtshServiceMock.getHostnames.mockResolvedValue([
+        'example.com',
+        'www.example.com',
+        'other.com',
+        'notexample.com',
+      ]);
       repositoryMock.findNewHostnames.mockResolvedValueOnce([]).mockResolvedValueOnce(['www.example.com']);
       repositoryMock.findCertificatesByDomainId
         .mockResolvedValueOnce([domainCertificate])
         .mockResolvedValueOnce([domainCertificate, wwwCertificate]);
 
       await service.refreshDomain(testDomain.id);
+      expect(repositoryMock.findNewHostnames).toHaveBeenLastCalledWith(testDomain.id, [
+        'example.com',
+        'www.example.com',
+      ]);
       expect(repositoryMock.createMultipleHostnames.mock.calls).toEqual([[testDomain, ['www.example.com']]]);
       expect(sslCertificatesServiceMock.queueCertificateCheck.mock.calls).toEqual([['1'], ['2']]);
     });
@@ -125,5 +136,14 @@ describe(SslWorkerService.name, () => {
         expect(repositoryMock.updateLastNotifiedAt).toHaveBeenCalledTimes(expectedCalls);
       },
     );
+  });
+
+  it('should not connect to hosts of an unverified domain', async () => {
+    repositoryMock.findOneWithDomain.mockResolvedValue({
+      ...testCertificate,
+      domain: { ...testDomain, verifiedAt: null },
+    });
+    await service.checkCertificate('1');
+    expect(sslCheckerServiceMock.checkSslExpiration).not.toHaveBeenCalled();
   });
 });

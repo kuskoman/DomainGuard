@@ -1,12 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Domain, NotificationTopic } from '@prisma/client';
 import { Queue } from 'bullmq';
+import { DomainsConfig, domainsConfig } from '@src/config/domains.config';
 import { SslCertificatesRepository } from '@src/domains/ssl-certificates/ssl-certificates.repository';
 import { SslCertificatesService } from '@src/domains/ssl-certificates/ssl-certificates.service';
 import { CrtshService } from '@src/lib/crtsh/crtsh.service';
 import { NOTIFICATIONS_QUEUE } from '@src/lib/queue/queue.const';
 import { NotificationJobData } from '@src/lib/queue/queue.interfaces';
+import { NOT_PUBLIC_ADDRESS_CODE } from './publicLookup';
 import { SslCheckerService } from './ssl-checker.service';
 
 const DAY = 60 * 60 * 24 * 1000;
@@ -17,6 +19,7 @@ const DEFAULT_CHECK_ERROR = 'Could not connect to the host';
 const CHECK_ERRORS: Record<string, string> = {
   ENOTFOUND: 'Hostname not found',
   ECONNREFUSED: 'Connection refused',
+  [NOT_PUBLIC_ADDRESS_CODE]: 'Hostname does not have a public address',
   ETIMEDOUT: 'Connection timed out',
 };
 
@@ -32,6 +35,7 @@ export class SslWorkerService {
     private readonly sslCertificatesRepository: SslCertificatesRepository,
     private readonly sslCertificatesService: SslCertificatesService,
     @InjectQueue(NOTIFICATIONS_QUEUE) private readonly notificationsQueue: Queue<NotificationJobData>,
+    @Inject(domainsConfig.KEY) private readonly config: DomainsConfig,
   ) {}
 
   /**
@@ -47,7 +51,9 @@ export class SslWorkerService {
     await this.queueChecks(knownCertificates);
 
     const hostnames = await this.crtshService.getHostnames(domain.name, { axiosConfig: { timeout: CRTSH_TIMEOUT } });
-    const newHostnames = await this.saveNewHostnames(domain, hostnames);
+    // a certificate can be shared with domains of someone else
+    const ownHostnames = hostnames.filter((name) => name === domain.name || name.endsWith(`.${domain.name}`));
+    const newHostnames = await this.saveNewHostnames(domain, ownHostnames);
     this.logger.log(`Found ${newHostnames.length} new hostnames for domain: ${domain.name}`);
 
     const certificates = await this.sslCertificatesRepository.findCertificatesByDomainId(domain.id);
@@ -74,6 +80,12 @@ export class SslWorkerService {
     }
 
     const { hostname, lastNotifiedAt, domain } = certificate;
+    // the domain could have been added when verification was not required
+    if (this.config.verificationRequired && !domain.verifiedAt) {
+      this.logger.warn(`Skipping certificate of ${hostname}, the domain is not verified`);
+      return;
+    }
+
     let expirationDate: Date;
     try {
       expirationDate = await this.sslCheckerService.checkSslExpiration(hostname);

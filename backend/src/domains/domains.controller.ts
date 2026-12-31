@@ -4,7 +4,9 @@ import { DomainsService } from './domains.service';
 import { LoggedGuard } from '@src/auth/guards/logged.guard';
 import { UserId } from '@src/auth/decorators/userId.decorator';
 import { ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Domain } from '@prisma/client';
 import { GetDomainDto } from './dto/getDomainDto';
+import { CreateHostnameDto } from './ssl-certificates/dto/createHostnameDto';
 import { SslCertificateDto } from './ssl-certificates/dto/ssl-certificate.dto';
 
 @ApiTags('domains')
@@ -20,14 +22,15 @@ export class DomainsController {
   @ApiCreatedResponse({ type: GetDomainDto })
   async create(@Body() { name }: CreateDomainDto, @UserId() userId: string) {
     this.logger.log(`Creating domain ${name}`);
-    return await this.domainsService.create(name, userId);
+    return this.withVerificationStatus(await this.domainsService.create(name, userId));
   }
 
   @Get()
   @ApiOkResponse({ type: [GetDomainDto] })
   async findAll(@UserId() userId: string) {
     this.logger.log(`Getting all domains for user ${userId}`);
-    return await this.domainsService.findAllWithUser(userId);
+    const domains = await this.domainsService.findAllWithUser(userId);
+    return domains.map((domain) => this.withVerificationStatus(domain));
   }
 
   @Get(':id')
@@ -42,7 +45,7 @@ export class DomainsController {
 
     const sslCertificates = domain.sslCertificates || [];
     const domainWithCertificates = {
-      ...domain,
+      ...this.withVerificationStatus(domain),
       sslCertificates: sslCertificates.map((cert) => new SslCertificateDto(cert)),
     };
 
@@ -61,5 +64,21 @@ export class DomainsController {
     this.logger.log(`Refreshing domain ${id} for user ${userId}`);
 
     return this.domainsService.updateDomainExpirationDateWithUser(id, userId);
+  }
+
+  @Post(':id/verify')
+  @ApiCreatedResponse({ type: GetDomainDto, description: 'Checks DNS record that proves ownership of the domain' })
+  async verify(@UserId() userId: string, @Param('id') id: string) {
+    return this.withVerificationStatus(await this.domainsService.verifyWithUser(id, userId));
+  }
+
+  @Post(':id/certificates')
+  @ApiCreatedResponse({ type: SslCertificateDto, description: 'Adds a subdomain that was not found automatically' })
+  async addHostname(@UserId() userId: string, @Param('id') id: string, @Body() { hostname }: CreateHostnameDto) {
+    return new SslCertificateDto(await this.domainsService.addHostnameWithUser(id, userId, hostname));
+  }
+
+  private withVerificationStatus<T extends Domain>(domain: T) {
+    return { ...domain, isVerificationPending: this.domainsService.isVerificationPending(domain) };
   }
 }

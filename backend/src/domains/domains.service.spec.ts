@@ -10,6 +10,8 @@ import {
 } from './domains.interfaces';
 import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { DomainsService } from './domains.service';
+import { domainsConfig } from '@src/config/domains.config';
+import { DomainsOwnershipService } from './domains-ownership/domains-ownership.service';
 import { DomainsExpirationService } from './domains-expiration/domains-expiration.service';
 import { NotificationsService } from '@src/notifications/notifications.service';
 import { SslCertificatesService } from './ssl-certificates/ssl-certificates.service';
@@ -228,9 +230,15 @@ describe(DomainsService.name, () => {
     name: 'example.com',
     userId: 'test-user-id',
     expirationDate: daysFromNow(100),
+    renewalDate: null,
     lastNotifiedAt: null,
+    verificationToken: 'verification-token',
+    verifiedAt: new Date() as Date | null,
   };
+  const unverifiedDomain = { ...testDomain, verifiedAt: null };
 
+  const config = { verificationRequired: true };
+  const ownershipServiceMock = { hasVerificationRecord: jest.fn() };
   const repositoryMock = {
     create: jest.fn(),
     findAll: jest.fn(),
@@ -241,10 +249,11 @@ describe(DomainsService.name, () => {
     removeWithUser: jest.fn(),
     updateExpirationMetadata: jest.fn(),
     updateLastNotifiedAt: jest.fn(),
+    markAsVerified: jest.fn(),
   };
   const expirationServiceMock = { getExpirationMetadata: jest.fn() };
   const notificationsServiceMock = { createNotification: jest.fn() };
-  const sslCertificatesServiceMock = { queueDomainRefresh: jest.fn() };
+  const sslCertificatesServiceMock = { queueDomainRefresh: jest.fn(), addHostname: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -269,6 +278,8 @@ describe(DomainsService.name, () => {
         { provide: DomainsExpirationService, useValue: expirationServiceMock },
         { provide: NotificationsService, useValue: notificationsServiceMock },
         { provide: SslCertificatesService, useValue: sslCertificatesServiceMock },
+        { provide: DomainsOwnershipService, useValue: ownershipServiceMock },
+        { provide: domainsConfig.KEY, useValue: config },
       ],
     }).compile();
 
@@ -395,5 +406,89 @@ describe(DomainsService.name, () => {
       expect(notificationsServiceMock.createNotification).toHaveBeenCalledTimes(expectedCalls);
       expect(repositoryMock.updateLastNotifiedAt).toHaveBeenCalledTimes(expectedCalls);
     });
+  });
+
+  describe('verification of ownership', () => {
+    beforeEach(() => {
+      config.verificationRequired = true;
+      repositoryMock.create.mockResolvedValue(unverifiedDomain);
+      repositoryMock.findOne.mockResolvedValue(unverifiedDomain);
+      repositoryMock.findOneWithUserWithCertificates.mockResolvedValue(unverifiedDomain);
+      repositoryMock.markAsVerified.mockResolvedValue(testDomain);
+    });
+
+    it('should not check an unverified domain', async () => {
+      await service.create(testDomain.name, testDomain.userId);
+      await expect(service.updateDomainExpirationDates(testDomain.id)).rejects.toThrow('is not verified');
+      expect(expirationServiceMock.getExpirationMetadata).not.toHaveBeenCalled();
+      expect(sslCertificatesServiceMock.queueDomainRefresh).not.toHaveBeenCalled();
+    });
+
+    it('should check an unverified domain when verification is not required', async () => {
+      config.verificationRequired = false;
+      await service.create(testDomain.name, testDomain.userId);
+      // checks are started in the background
+      await new Promise(setImmediate);
+      expect(sslCertificatesServiceMock.queueDomainRefresh).toHaveBeenCalledWith(testDomain.id);
+    });
+
+    it('should verify the domain and start checking it', async () => {
+      ownershipServiceMock.hasVerificationRecord.mockResolvedValue(true);
+      repositoryMock.findOne.mockResolvedValue(testDomain);
+      await expect(service.verifyWithUser(testDomain.id, testDomain.userId)).resolves.toEqual(testDomain);
+      expect(ownershipServiceMock.hasVerificationRecord).toHaveBeenCalledWith(testDomain.name, 'verification-token');
+      // checks are started in the background
+      await new Promise(setImmediate);
+      expect(sslCertificatesServiceMock.queueDomainRefresh).toHaveBeenCalledWith(testDomain.id);
+    });
+
+    it('should not verify the domain without the DNS record', async () => {
+      ownershipServiceMock.hasVerificationRecord.mockResolvedValue(false);
+      await expect(service.verifyWithUser(testDomain.id, testDomain.userId)).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+      expect(repositoryMock.markAsVerified).not.toHaveBeenCalled();
+    });
+  });
+
+  it('should keep the known date when the registry does not return it', async () => {
+    expirationServiceMock.getExpirationMetadata.mockResolvedValue({ expirationDate: null, renewalDate: null });
+    await service.updateDomainExpirationDates(testDomain.id);
+    expect(repositoryMock.updateExpirationMetadata).toHaveBeenCalledWith({
+      id: testDomain.id,
+      expirationDate: testDomain.expirationDate,
+      renewalDate: null,
+    });
+  });
+
+  describe('addHostnameWithUser', () => {
+    it('should add a subdomain', async () => {
+      await service.addHostnameWithUser(testDomain.id, testDomain.userId, 'API.example.com');
+      expect(sslCertificatesServiceMock.addHostname).toHaveBeenCalledWith(testDomain.id, 'api.example.com');
+    });
+
+    it.each(['example.com', 'other.com', 'notexample.com', 'example.com.evil.com'])(
+      'should reject %s',
+      async (hostname) => {
+        await expect(service.addHostnameWithUser(testDomain.id, testDomain.userId, hostname)).rejects.toThrow(
+          'is not a subdomain',
+        );
+        expect(sslCertificatesServiceMock.addHostname).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should reject a subdomain of an unverified domain', async () => {
+      repositoryMock.findOneWithUserWithCertificates.mockResolvedValue(unverifiedDomain);
+      await expect(service.addHostnameWithUser(testDomain.id, testDomain.userId, 'api.example.com')).rejects.toThrow(
+        'is not verified',
+      );
+    });
+  });
+
+  it('should check certificates even if whois is not available', async () => {
+    expirationServiceMock.getExpirationMetadata.mockRejectedValue(new Error('getaddrinfo ENOTFOUND'));
+    await expect(service.updateDomainExpirationDates(testDomain.id)).rejects.toThrow(UnprocessableEntityException);
+    expect(sslCertificatesServiceMock.queueDomainRefresh).toHaveBeenCalledWith(testDomain.id);
+    expect(notificationsServiceMock.createNotification).not.toHaveBeenCalled();
   });
 });

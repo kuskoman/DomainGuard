@@ -45,9 +45,19 @@ describe('Domains (e2e)', () => {
       expect(hostnames).toEqual(expect.arrayContaining([name, `www.${name}`]));
     });
 
-    it('should reject a domain that is already guarded', async () => {
+    it('should reject a domain that the user already added', async () => {
       const { name } = await createDomain(app, user);
-      await request(app.getHttpServer()).post('/api/domains').set(user.auth).send({ name }).expect(422);
+      await request(app.getHttpServer())
+        .post('/api/domains')
+        .set(user.auth)
+        .send({ name: name.toUpperCase() })
+        .expect(422);
+    });
+
+    it('should allow many users to add the same domain', async () => {
+      const { id, name } = await createDomain(app, user);
+      const domain = await createDomain(app, await registerUser(app), name);
+      expect(domain.id).not.toEqual(id);
     });
 
     it('should reject an invalid domain name', async () => {
@@ -130,6 +140,31 @@ describe('Domains (e2e)', () => {
 
       await request(app.getHttpServer()).post(`/api/domains/${id}/refresh`).set(user.auth).expect(201);
       expect(await getDomainNotifications()).toHaveLength(1);
+    });
+  });
+
+  describe('/api/domains/:id/certificates (POST)', () => {
+    const addHostname = (id: string, hostname: string, { auth } = user) =>
+      request(app.getHttpServer()).post(`/api/domains/${id}/certificates`).set(auth).send({ hostname });
+
+    it('should add and check a subdomain', async () => {
+      const { id, name } = await createDomain(app, user, uniqueDomain(CRTSH_UNAVAILABLE_PREFIX));
+      const { body } = await addHostname(id, `API.${name}`).expect(201);
+      expect(body).toMatchObject({ hostname: `api.${name}`, isManual: true });
+      const { body: repeated } = await addHostname(id, `api.${name}`).expect(201);
+      expect(repeated.id).toEqual(body.id);
+
+      await waitFor(
+        async () => (await request(app.getHttpServer()).get(`/api/certificates/${body.id}`).set(user.auth)).body,
+        ({ expirationDate }) => !!expirationDate,
+      );
+    });
+
+    it('should reject hostnames outside of the domain, and domains of other users', async () => {
+      const { id, name } = await createDomain(app, user);
+      await addHostname(id, 'api.example.org').expect(422);
+      await addHostname(id, 'invalid hostname').expect(400);
+      await addHostname(id, `api.${name}`, await registerUser(app)).expect(404);
     });
   });
 

@@ -10,8 +10,8 @@ export class SslCertificatesRepository {
 
   constructor(private readonly dbService: DbService) {}
 
-  public async findAllDomains() {
-    return await this.dbService.domain.findMany();
+  public async findAllDomains(verifiedOnly = false) {
+    return await this.dbService.domain.findMany({ where: verifiedOnly ? { verifiedAt: { not: null } } : {} });
   }
 
   /** Finds certificates that are expiring within the given treshold.
@@ -146,6 +146,15 @@ export class SslCertificatesRepository {
     });
   }
 
+  /** The hostname could have been found automatically before */
+  public async saveManualHostname(domainId: string, hostname: string) {
+    return await this.dbService.sslCertificate.upsert({
+      where: { domainId_hostname: { domainId, hostname } },
+      create: { domainId, hostname, isManual: true },
+      update: { isManual: true },
+    });
+  }
+
   public async createMultipleHostnames(domain: Domain, hostnames: string[]) {
     this.logger.debug(`Creating ${hostnames.length} hostnames for domain: ${domain.name}`);
 
@@ -154,6 +163,7 @@ export class SslCertificatesRepository {
         domainId: domain.id,
         hostname,
       })),
+      skipDuplicates: true,
     });
 
     this.logger.debug(`Created ${hostnames.length} hostnames for domain: ${domain.name}`);

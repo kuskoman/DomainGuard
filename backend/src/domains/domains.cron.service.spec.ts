@@ -11,7 +11,10 @@ describe(DomainsCronService.name, () => {
     { id: '2', name: 'example.org' },
   ];
 
-  const domainsServiceMock = { updateDomainExpirationDates: jest.fn() };
+  const domainsServiceMock = {
+    updateDomainExpirationDates: jest.fn(),
+    isVerificationPending: jest.fn().mockReturnValue(false),
+  };
   const domainsRepositoryMock = { findAll: jest.fn().mockResolvedValue(testDomains) };
 
   beforeEach(async () => {
@@ -38,5 +41,10 @@ describe(DomainsCronService.name, () => {
       await service.updateAllDomains();
       expect(domainsServiceMock.updateDomainExpirationDates).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('should skip domains that are not verified', async () => {
+    domainsServiceMock.isVerificationPending.mockReturnValueOnce(true);
+    await expect(service.updateAllDomains()).resolves.toEqual(1);
   });
 });

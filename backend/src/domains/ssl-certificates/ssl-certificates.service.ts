@@ -32,6 +32,15 @@ export class SslCertificatesService {
     await this.queueCertificateCheck(certificate.id);
   }
 
+  public async addHostname(domainId: string, hostname: string) {
+    const certificate = await this.sslCertificatesRepository.saveManualHostname(domainId, hostname);
+    this.queueCertificateCheck(certificate.id).catch((error: Error) =>
+      this.logger.error(`Error queueing check of certificate ${certificate.id}: ${error.message}`),
+    );
+
+    return certificate;
+  }
+
   /** Jobs are deduplicated, so queueing a domain that is already waiting or being processed does nothing. */
   public async queueDomainRefresh(domainId: string) {
     this.logger.log(`Queueing certificates refresh for domain ${domainId}`);
