@@ -12,6 +12,7 @@ import { RedisModule } from './lib/redis/redis.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { QueueModule } from './lib/queue/queue.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { QueueModule } from './lib/queue/queue.module';
     NotificationsModule,
     ScheduleModule.forRoot(),
     QueueModule,
+    AdminModule,
   ],
 })
 export class AppModule {}
