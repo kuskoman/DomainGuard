@@ -28,6 +28,7 @@ export class NotificationsService {
       this.logger.error(`Invalid userId: ${userId} or notificationId: ${notificationId}`);
       throw new NotFoundException('Invalid userId or notificationId');
     }
+    await this.get(userId, notificationId);
     return this.notificationsRepository.markAsRead(userId, notificationId);
   }
 

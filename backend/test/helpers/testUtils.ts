@@ -53,12 +53,12 @@ export const waitFor = async <T>(getValue: () => Promise<T>, isReady: (value: T)
   return value;
 };
 
-/** Waits until both background refreshes triggered by domain creation are finished. */
+/** Waits until the domain is refreshed by the API, and all its certificates by the worker. */
 export const waitForRefreshedDomain = async (app: INestApplication, user: TestUser, id: string) => {
   const getDomain = async () => (await request(app.getHttpServer()).get(`/api/domains/${id}`).set(user.auth)).body;
   return waitFor(
     getDomain,
     ({ lastCheckedAt, sslCertificates }) =>
-      !!lastCheckedAt && sslCertificates.length > 0 && sslCertificates.every((cert: any) => cert.expirationDate),
+      !!lastCheckedAt && sslCertificates.length > 0 && sslCertificates.every((cert: any) => cert.lastCheckedAt),
   );
 };

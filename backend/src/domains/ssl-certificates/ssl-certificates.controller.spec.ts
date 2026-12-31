@@ -1,15 +1,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { SslCertificate } from '@prisma/client';
 import { LoggedGuard } from '@src/auth/guards/logged.guard';
+import { SslCertificateDto } from './dto/ssl-certificate.dto';
 import { SslCertificatesController } from './ssl-certificates.controller';
 import { SslCertificatesService } from './ssl-certificates.service';
 
 describe(SslCertificatesController.name, () => {
   let controller: SslCertificatesController;
 
-  const testCertificate = { id: '1', hostname: 'example.com' };
+  const userId = 'test-user-id';
+  const testCertificate = { id: '1', hostname: 'example.com' } as SslCertificate;
   const sslCertificatesServiceMock = {
-    findOne: jest.fn().mockResolvedValue(testCertificate),
-    refreshCertificateById: jest.fn().mockResolvedValue(undefined),
+    findOneWithUser: jest.fn().mockResolvedValue(testCertificate),
+    queueCertificateRefreshWithUser: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -24,22 +27,13 @@ describe(SslCertificatesController.name, () => {
     controller = module.get<SslCertificatesController>(SslCertificatesController);
   });
 
-  describe('findOne', () => {
-    it('should return a certificate', async () => {
-      await expect(controller.findOne('1')).resolves.toEqual(testCertificate);
-      expect(sslCertificatesServiceMock.findOne).toHaveBeenCalledWith('1');
-    });
+  it('should return a certificate of the user', async () => {
+    await expect(controller.findOne(userId, '1')).resolves.toEqual(new SslCertificateDto(testCertificate));
+    expect(sslCertificatesServiceMock.findOneWithUser).toHaveBeenCalledWith('1', userId);
   });
 
-  describe('refresh', () => {
-    it('should start the refresh', async () => {
-      await expect(controller.refresh('1')).resolves.toEqual({ message: 'Certificate refresh started' });
-      expect(sslCertificatesServiceMock.refreshCertificateById).toHaveBeenCalledWith('1');
-    });
-
-    it('should not throw when the background refresh fails', async () => {
-      sslCertificatesServiceMock.refreshCertificateById.mockRejectedValueOnce(new Error('Refresh error'));
-      await expect(controller.refresh('1')).resolves.toEqual({ message: 'Certificate refresh started' });
-    });
+  it('should queue the refresh', async () => {
+    await expect(controller.refresh(userId, '1')).resolves.toEqual({ message: 'Certificate refresh queued' });
+    expect(sslCertificatesServiceMock.queueCertificateRefreshWithUser).toHaveBeenCalledWith('1', userId);
   });
 });

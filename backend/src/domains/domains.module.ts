@@ -11,6 +11,7 @@ import { DomainsCronService } from './domains.cron.service';
 @Module({
   providers: [DomainsService, DomainsRepository, DomainsCronService],
   imports: [DomainsExpirationModule, SslCertificatesModule, EncryptionModule, NotificationsModule],
+  exports: [DomainsService],
   controllers: [DomainsController],
 })
 export class DomainsModule {}

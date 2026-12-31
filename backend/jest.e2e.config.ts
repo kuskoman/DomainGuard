@@ -12,6 +12,7 @@ const e2eConfig: Config.InitialOptions = {
   transform: {
     '^.+\\.(t|j)s$': 'ts-jest',
   },
+  setupFiles: ['<rootDir>/test/helpers/setupE2eEnv.ts'],
   globalSetup: '<rootDir>/test/helpers/globalSetup.ts',
   testTimeout: 15000,
   testEnvironment: 'node',

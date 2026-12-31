@@ -9,6 +9,9 @@ export const CERTIFICATE_EXPIRES_IN_DAYS = 3;
 /** Domains with this prefix behave as if whois did not return any data */
 export const UNKNOWN_DOMAIN_PREFIX = 'unknown-';
 
+/** Hosts with this prefix do not accept connections */
+export const UNREACHABLE_HOSTNAME_PREFIX = 'unreachable.';
+
 const daysFromNow = (days: number) => new Date(Date.now() + days * DAY);
 
 export const domainsExpirationServiceMock = {
@@ -25,7 +28,15 @@ export const domainsExpirationServiceMock = {
 };
 
 export const crtshServiceMock = {
-  getHostnames: async (domain: string) => [domain, `www.${domain}`],
+  getHostnames: async (domain: string) => [domain, `www.${domain}`, `${UNREACHABLE_HOSTNAME_PREFIX}${domain}`],
 };
 
-export const checkSslExpirationMock = async () => daysFromNow(CERTIFICATE_EXPIRES_IN_DAYS);
+export const sslCheckerServiceMock = {
+  checkSslExpiration: async (hostname: string) => {
+    if (hostname.startsWith(UNREACHABLE_HOSTNAME_PREFIX)) {
+      throw new Error('Connection timed out');
+    }
+
+    return daysFromNow(CERTIFICATE_EXPIRES_IN_DAYS);
+  },
+};

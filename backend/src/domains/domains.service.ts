@@ -3,7 +3,7 @@ import { DomainsRepository } from './domains.repository';
 import { DomainsExpirationService } from './domains-expiration/domains-expiration.service';
 import { CreateDomainInput, FindDomainsByUserInput } from './domains.interfaces';
 import { NotificationsService } from '@src/notifications/notifications.service';
-import { Domain, NotificationTopic } from '@prisma/client';
+import { NotificationTopic } from '@prisma/client';
 import { SslCertificatesService } from './ssl-certificates/ssl-certificates.service';
 
 const SEVEN_DAYS = 60 * 60 * 24 * 7 * 1000;
@@ -32,9 +32,9 @@ export class DomainsService {
       this.logger.error(`Error updating domain expiration date: ${JSON.stringify(error)}`),
     );
 
-    this.refreshDomainCertificates(domain).catch((error) =>
-      this.logger.error(`Error updating SSL certificates: ${JSON.stringify(error)}`),
-    );
+    this.sslCertificateService
+      .queueDomainRefresh(domain.id)
+      .catch((error) => this.logger.error(`Error queueing SSL certificates refresh: ${JSON.stringify(error)}`));
 
     return domain;
   }
@@ -97,21 +97,17 @@ export class DomainsService {
     if (isExpiringSoon && wasNotRecentlyNotified) {
       this.logger.log(`Creating notification for domain: ${updatedDomain.name}`);
       await this.notificationsService.createNotification(updatedDomain.userId, {
-        message: `Domain ${updatedDomain.name} is expiring on ${updatedDomain.expirationDate}`,
+        message: `Domain ${updatedDomain.name} is expiring on ${updatedDomain.expirationDate?.toISOString()}`,
         topic: NotificationTopic.DOMAIN_EXPIRATION,
       });
+      await this.domainsRepository.updateLastNotifiedAt(updatedDomain.id);
     }
 
-    this.refreshDomainCertificates(updatedDomain).catch((error) =>
-      this.logger.error(`Error updating SSL certificates: ${JSON.stringify(error)}`),
-    );
+    this.sslCertificateService
+      .queueDomainRefresh(updatedDomain.id)
+      .catch((error) => this.logger.error(`Error queueing SSL certificates refresh: ${JSON.stringify(error)}`));
 
     return updatedDomain;
-  }
-
-  private async refreshDomainCertificates(domain: Domain) {
-    await this.sslCertificateService.findAndInsertCertificatesForDomain(domain.id);
-    await this.sslCertificateService.updateCertificateExpirationDatesForDomain(domain);
   }
 
   private async findDomainWithValidation(id: string) {

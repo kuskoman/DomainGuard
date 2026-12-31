@@ -19,8 +19,12 @@ export class DomainsCronService {
 
     for (const domain of allDomains) {
       this.logger.log(`Updating domain: ${domain.name} (ID: ${domain.id})`);
-      await this.domainsService.updateDomainExpirationDates(domain.id);
-      this.logger.log(`Finished updating domain: ${domain.name} (ID: ${domain.id})`);
+      try {
+        await this.domainsService.updateDomainExpirationDates(domain.id);
+        this.logger.log(`Finished updating domain: ${domain.name} (ID: ${domain.id})`);
+      } catch (error) {
+        this.logger.error(`Error updating domain ${domain.name}: ${(error as Error).message}`);
+      }
     }
 
     this.logger.log('Finished updating domains');

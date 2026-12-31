@@ -1,4 +1,4 @@
-import { Body, Controller, Logger, Post, Get, UseGuards, NotFoundException, Param } from '@nestjs/common';
+import { Body, Controller, Logger, Post, Get, Delete, UseGuards, NotFoundException, Param } from '@nestjs/common';
 import { CreateDomainDto } from './dto/createDomainDto';
 import { DomainsService } from './domains.service';
 import { LoggedGuard } from '@src/auth/guards/logged.guard';
@@ -47,6 +47,13 @@ export class DomainsController {
     };
 
     return domainWithCertificates;
+  }
+
+  @Delete(':id')
+  @ApiOkResponse({ type: GetDomainDto })
+  async remove(@UserId() userId: string, @Param() { id }: { id: string }) {
+    this.logger.log(`Removing domain ${id} for user ${userId}`);
+    return await this.domainsService.removeWithUser(id, userId);
   }
 
   @Post(':id/refresh')

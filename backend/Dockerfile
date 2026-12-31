@@ -30,4 +30,5 @@ COPY --from=modules /app/node_modules /app/node_modules
 USER node
 
 EXPOSE 3000
+# SSL worker uses the same image with "yarn start:worker" command
 CMD [ "yarn", "start:prod" ]

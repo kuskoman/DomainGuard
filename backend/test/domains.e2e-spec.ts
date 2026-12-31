@@ -1,7 +1,7 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import request from 'supertest';
-import { createTestApp } from './helpers/createTestApp';
+import { createTestApp, createTestWorker } from './helpers/createTestApp';
 import { UNKNOWN_DOMAIN_PREFIX } from './helpers/externalServices.mock';
 import {
   createDomain,
@@ -14,14 +14,17 @@ import {
 
 describe('Domains (e2e)', () => {
   let app: INestApplication;
+  let worker: INestApplicationContext;
   let user: TestUser;
 
   beforeAll(async () => {
     app = await createTestApp();
     await app.init();
+    worker = await createTestWorker();
   });
 
   afterAll(async () => {
+    await worker.close();
     await app.close();
   });
 
@@ -47,8 +50,7 @@ describe('Domains (e2e)', () => {
       await request(app.getHttpServer()).post('/api/domains').set(user.auth).send({ name }).expect(422);
     });
 
-    // BUG: CreateDomainDto has no validators, so anything is accepted
-    it.failing('should reject an invalid domain name', async () => {
+    it('should reject an invalid domain name', async () => {
       const { status } = await request(app.getHttpServer())
         .post('/api/domains')
         .set(user.auth)
@@ -56,8 +58,7 @@ describe('Domains (e2e)', () => {
       expect(status).toEqual(400);
     });
 
-    // BUG: undefined name matches any domain in Prisma, so the response is "already exists" (or 500 on empty database)
-    it.failing('should reject a missing domain name', async () => {
+    it('should reject a missing domain name', async () => {
       const { status } = await request(app.getHttpServer()).post('/api/domains').set(user.auth).send({});
       expect(status).toEqual(400);
     });
@@ -81,8 +82,7 @@ describe('Domains (e2e)', () => {
       await request(app.getHttpServer()).get(`/api/domains/${id}`).set(user.auth).expect(404);
     });
 
-    // BUG: DomainsRepository.updateExpirationMetadata ignores renewalDate
-    it.failing('should return the renewal date', async () => {
+    it('should return the renewal date', async () => {
       const { id } = await createDomain(app, user);
       const domain = await waitForRefreshedDomain(app, user, id);
       expect(domain.renewalDate).not.toBeNull();
@@ -109,9 +109,7 @@ describe('Domains (e2e)', () => {
       await request(app.getHttpServer()).post(`/api/domains/${id}/refresh`).set(user.auth).expect(404);
     });
 
-    // BUG: SslCertificatesRepository.findNewHostnames uses "notIn" instead of "in", so every hostname is always new.
-    // Additionally creating a domain starts two concurrent certificate refreshes, which can race with each other.
-    it.failing('should not duplicate certificates', async () => {
+    it('should not duplicate certificates', async () => {
       const { id } = await createDomain(app, user);
       await waitForRefreshedDomain(app, user, id);
       await request(app.getHttpServer()).post(`/api/domains/${id}/refresh`).set(user.auth).expect(201);
@@ -122,8 +120,7 @@ describe('Domains (e2e)', () => {
       expect(hostnames).toHaveLength(new Set(hostnames).size);
     });
 
-    // BUG: lastNotifiedAt of a domain is never saved, so every refresh sends the same notification again
-    it.failing('should not repeat the expiration notification', async () => {
+    it('should not repeat the expiration notification', async () => {
       const { id } = await createDomain(app, user);
       const getDomainNotifications = async () => {
         const { body } = await request(app.getHttpServer()).get('/api/notifications').set(user.auth);
@@ -136,22 +133,54 @@ describe('Domains (e2e)', () => {
     });
   });
 
+  describe('SSL worker', () => {
+    it('should save why a host could not be checked', async () => {
+      const { id, name } = await createDomain(app, user);
+      const { sslCertificates } = await waitForRefreshedDomain(app, user, id);
+
+      const findCertificate = (hostname: string) =>
+        sslCertificates.find((certificate: { hostname: string }) => certificate.hostname === hostname);
+      expect(findCertificate(`unreachable.${name}`)).toMatchObject({
+        expirationDate: null,
+        lastError: 'Connection timed out',
+      });
+      expect(findCertificate(name)).toMatchObject({ expirationDate: expect.any(String), lastError: null });
+    });
+
+    it('should notify the user about expiring certificates using the queue', async () => {
+      const { name } = await createDomain(app, user);
+      const getNotifications = async () =>
+        (await request(app.getHttpServer()).get('/api/notifications').set(user.auth)).body.filter(
+          ({ topic }: { topic: string }) => topic === 'SSL_EXPIRATION',
+        );
+
+      const notifications = await waitFor(getNotifications, ({ length }) => length === 2);
+      expect(notifications.map(({ message }: { message: string }) => message)).toEqual(
+        expect.arrayContaining([expect.stringContaining(`Certificate for www.${name} is expiring on`)]),
+      );
+    });
+  });
+
   describe('/api/domains/:id (DELETE)', () => {
-    // BUG: the endpoint does not exist, although frontend uses it and DomainsService.removeWithUser is implemented
-    it.failing('should delete a domain', async () => {
+    it('should delete a domain', async () => {
       const { id } = await createDomain(app, user);
       await waitForRefreshedDomain(app, user, id);
 
-      const { status } = await request(app.getHttpServer()).delete(`/api/domains/${id}`).set(user.auth);
-      expect(status).toEqual(200);
+      await request(app.getHttpServer()).delete(`/api/domains/${id}`).set(user.auth).expect(200);
+      await request(app.getHttpServer()).get(`/api/domains/${id}`).set(user.auth).expect(404);
+    });
+
+    it('should not delete a domain of another user', async () => {
+      const otherUser = await registerUser(app);
+      const { id } = await createDomain(app, otherUser);
+      await request(app.getHttpServer()).delete(`/api/domains/${id}`).set(user.auth).expect(404);
     });
   });
 
   describe('cron jobs', () => {
-    // BUG: ScheduleModule.forRoot() is not imported in AppModule, so @Cron decorators do nothing
-    it.failing('should schedule domains and certificates updates', () => {
-      const schedulerRegistry = app.get(SchedulerRegistry, { strict: false });
-      expect(schedulerRegistry.getCronJobs().size).toEqual(2);
+    it('should schedule domains update in the API and certificates update in the worker', () => {
+      expect(app.get(SchedulerRegistry, { strict: false }).getCronJobs().size).toEqual(1);
+      expect(worker.get(SchedulerRegistry, { strict: false }).getCronJobs().size).toEqual(1);
     });
   });
 });

@@ -17,11 +17,23 @@ Then, copy `.env.example` file to `.env`:
 cp .env.example .env
 ```
 
-Now you can run backend:
+Now you can apply migrations and run backend:
 
 ```sh
+yarn prisma migrate deploy
 yarn start:dev
 ```
+
+SSL certificates are checked by a separate process, which takes jobs from a queue in Redis:
+
+```sh
+yarn start:worker:dev
+```
+
+In production both processes use the same Docker image, the worker is started with `yarn start:worker`
+command. It can be scaled independently of the API.
+
+To make a registered user an admin, run `yarn build && yarn admin:grant user@example.com`.
 
 After starting backend you can start frontend application:
 

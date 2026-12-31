@@ -183,7 +183,7 @@ describe(DomainsRepository.name, () => {
 
       expect(mockDbService.domain.update).toHaveBeenCalledWith({
         where: { id: input.id },
-        data: { expirationDate: input.expirationDate, lastCheckedAt: expect.any(Date) },
+        data: { expirationDate: input.expirationDate, renewalDate: null, lastCheckedAt: expect.any(Date) },
       });
     });
   });
@@ -240,13 +240,11 @@ describe(DomainsService.name, () => {
     remove: jest.fn(),
     removeWithUser: jest.fn(),
     updateExpirationMetadata: jest.fn(),
+    updateLastNotifiedAt: jest.fn(),
   };
   const expirationServiceMock = { getExpirationMetadata: jest.fn() };
   const notificationsServiceMock = { createNotification: jest.fn() };
-  const sslCertificatesServiceMock = {
-    findAndInsertCertificatesForDomain: jest.fn(),
-    updateCertificateExpirationDatesForDomain: jest.fn(),
-  };
+  const sslCertificatesServiceMock = { queueDomainRefresh: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -262,7 +260,7 @@ describe(DomainsService.name, () => {
       expirationDate: testDomain.expirationDate,
       renewalDate: null,
     });
-    sslCertificatesServiceMock.findAndInsertCertificatesForDomain.mockResolvedValue([]);
+    sslCertificatesServiceMock.queueDomainRefresh.mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -278,15 +276,15 @@ describe(DomainsService.name, () => {
   });
 
   describe('create', () => {
-    it('should create a domain and refresh its certificates', async () => {
+    it('should create a domain and queue refresh of its certificates', async () => {
       await expect(service.create(testDomain.name, testDomain.userId)).resolves.toEqual(testDomain);
       expect(repositoryMock.create).toHaveBeenCalledWith({ name: testDomain.name, userId: testDomain.userId });
-      expect(sslCertificatesServiceMock.findAndInsertCertificatesForDomain).toHaveBeenCalledWith(testDomain.id);
+      expect(sslCertificatesServiceMock.queueDomainRefresh).toHaveBeenCalledWith(testDomain.id);
     });
 
     it('should create a domain even if background updates fail', async () => {
       expirationServiceMock.getExpirationMetadata.mockRejectedValue(new Error('whois error'));
-      sslCertificatesServiceMock.findAndInsertCertificatesForDomain.mockRejectedValue(new Error('crt.sh error'));
+      sslCertificatesServiceMock.queueDomainRefresh.mockRejectedValue(new Error('Redis error'));
 
       await expect(service.create(testDomain.name, testDomain.userId)).resolves.toEqual(testDomain);
     });
@@ -395,6 +393,7 @@ describe(DomainsService.name, () => {
 
       await service.updateDomainExpirationDates(testDomain.id);
       expect(notificationsServiceMock.createNotification).toHaveBeenCalledTimes(expectedCalls);
+      expect(repositoryMock.updateLastNotifiedAt).toHaveBeenCalledTimes(expectedCalls);
     });
   });
 });

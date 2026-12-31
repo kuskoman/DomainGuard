@@ -86,8 +86,7 @@ describe('Notifications (e2e)', () => {
       await request(app.getHttpServer()).get('/api/notifications').set(otherUser.auth).expect(200).expect([]);
     });
 
-    // BUG: Prisma "record not found" error is not mapped to NotFoundException
-    it.failing('should respond with 404 when marking a notification that does not exist', async () => {
+    it('should respond with 404 when marking a notification that does not exist', async () => {
       const { status } = await request(app.getHttpServer())
         .patch(`/api/notifications/${randomUUID()}/read`)
         .set(user.auth);

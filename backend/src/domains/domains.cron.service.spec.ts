@@ -32,11 +32,10 @@ describe(DomainsCronService.name, () => {
       expect(domainsServiceMock.updateDomainExpirationDates.mock.calls).toEqual([['1'], ['2']]);
     });
 
-    // BUG: single failing whois lookup stops the whole update
-    it.failing('should continue when updating one of the domains fails', async () => {
+    it('should continue when updating one of the domains fails', async () => {
       domainsServiceMock.updateDomainExpirationDates.mockReset().mockRejectedValueOnce(new Error('whois error'));
 
-      await service.updateAllDomains().catch(() => undefined);
+      await service.updateAllDomains();
       expect(domainsServiceMock.updateDomainExpirationDates).toHaveBeenCalledTimes(2);
     });
   });

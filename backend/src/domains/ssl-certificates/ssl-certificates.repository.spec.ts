@@ -16,7 +16,8 @@ describe(SslCertificatesRepository.name, () => {
     },
     sslCertificate: {
       findMany: jest.fn().mockResolvedValue([testCertificate]),
-      findUniqueOrThrow: jest.fn().mockResolvedValue(testCertificate),
+      findFirst: jest.fn().mockResolvedValue(testCertificate),
+      findUnique: jest.fn().mockResolvedValue(testCertificate),
       update: jest.fn().mockResolvedValue(testCertificate),
       createMany: jest.fn().mockResolvedValue({ count: 2 }),
     },
@@ -46,9 +47,28 @@ describe(SslCertificatesRepository.name, () => {
   });
 
   describe('finding certificates', () => {
-    it('should find a certificate by id', async () => {
-      await expect(repository.findOne('1')).resolves.toEqual(testCertificate);
-      expect(mockDbService.sslCertificate.findUniqueOrThrow).toHaveBeenCalledWith({ where: { id: '1' } });
+    it('should find a certificate of the user', async () => {
+      await expect(repository.findOneWithUser('1', 'user-id')).resolves.toEqual(testCertificate);
+      expect(mockDbService.sslCertificate.findFirst).toHaveBeenCalledWith({
+        where: { id: '1', domain: { userId: 'user-id' } },
+      });
+    });
+
+    it('should find a certificate with its domain', async () => {
+      await expect(repository.findOneWithDomain('1')).resolves.toEqual(testCertificate);
+      expect(mockDbService.sslCertificate.findUnique).toHaveBeenCalledWith({
+        where: { id: '1' },
+        include: { domain: true },
+      });
+    });
+
+    it('should find new hostnames of the domain', async () => {
+      const hostnames = ['example.com', 'www.example.com'];
+      await expect(repository.findNewHostnames('1', hostnames)).resolves.toEqual(['www.example.com']);
+      expect(mockDbService.sslCertificate.findMany).toHaveBeenCalledWith({
+        where: { domainId: '1', hostname: { in: hostnames } },
+        select: { hostname: true },
+      });
     });
 
     it('should find certificates by domain id', async () => {
@@ -102,7 +122,17 @@ describe(SslCertificatesRepository.name, () => {
       await repository.updateCertificateExpirationDate('1', expirationDate);
       expect(mockDbService.sslCertificate.update).toHaveBeenCalledWith({
         where: { id: '1' },
-        data: { expirationDate, lastCheckedAt: expect.any(Date) },
+        data: { expirationDate, lastCheckedAt: expect.any(Date), lastError: null },
+      });
+    });
+  });
+
+  describe('updateLastError', () => {
+    it('should save the error', async () => {
+      await repository.updateLastError('1', 'ENOTFOUND');
+      expect(mockDbService.sslCertificate.update).toHaveBeenCalledWith({
+        where: { id: '1' },
+        data: { lastError: 'ENOTFOUND', lastCheckedAt: expect.any(Date) },
       });
     });
   });

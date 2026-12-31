@@ -118,11 +118,18 @@ export class DomainsRepository {
   }
 
   public async updateExpirationMetadata(input: UpdateExpirationDateInput) {
-    const { id, expirationDate } = input;
+    const { id, expirationDate, renewalDate } = input;
 
     return await this.db.domain.update({
       where: { id },
-      data: { expirationDate, lastCheckedAt: new Date() },
+      data: { expirationDate, renewalDate, lastCheckedAt: new Date() },
+    });
+  }
+
+  public async updateLastNotifiedAt(id: string, lastNotifiedAt: Date = new Date()) {
+    return await this.db.domain.update({
+      where: { id },
+      data: { lastNotifiedAt },
     });
   }
 
