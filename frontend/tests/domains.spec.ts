@@ -102,6 +102,19 @@ test.describe("details", () => {
     await expect(page.getByRole("listitem")).toContainText("Hostname not found");
   });
 
+  test("explain that certificates are not being checked", async ({ page, api }) => {
+    await page.clock.install();
+    api.domains = [{ ...createDomain("example.com", 100), createdAt: new Date().toISOString() }];
+    await page.goto("/domains/domain-example.com");
+    await expect(page.getByText("Looking for certificates…")).toBeVisible();
+
+    for (let attempt = 0; attempt < 16; attempt++) {
+      await page.clock.runFor(2000);
+      await page.waitForTimeout(50);
+    }
+    await expect(page.getByText("the checking service is busy or not running")).toBeVisible();
+  });
+
   test("allow to find a hostname in a long list", async ({ page, api }) => {
     const certificates = Array.from({ length: 12 }, (_, index) => createCertificate(`host-${index}.example.com`, 90));
     api.domains = [createDomain("example.com", 100, certificates)];

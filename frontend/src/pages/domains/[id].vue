@@ -43,7 +43,7 @@ const fetchDomain = async () => {
   });
 };
 
-const { start } = usePolling(
+const { isPolling, start } = usePolling(
   fetchDomain,
   () =>
     isMissing.value ||
@@ -128,7 +128,8 @@ const toggleLabel = computed(() => {
       <ExpiryList v-if="certificates.length" :items="certificates" label="SSL certificates" />
       <p v-else-if="search && !unknownCount">No hostname contains “{{ search }}”.</p>
       <p v-else-if="unknownCount">None of the hostnames responded with a certificate.</p>
-      <p v-else>Looking for certificates…</p>
+      <p v-else-if="isPolling">Looking for certificates…</p>
+      <p v-else>Certificates have not been checked yet, because the checking service is busy or not running.</p>
       <BaseButton v-if="unknownCount" class="toggle" variant="quiet" @click="areUnknownVisible = !areUnknownVisible">
         {{ toggleLabel }}
       </BaseButton>
