@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventEmitter } from 'events';
 import * as tls from 'tls';
+import { publicLookup } from './publicLookup';
 import { SslCheckerService } from './ssl-checker.service';
 
 jest.mock('tls', () => {
@@ -45,9 +46,15 @@ describe(SslCheckerService.name, () => {
 
         await expect(result).resolves.toEqual(new Date('2030-02-28T12:00:00Z'));
         expect(tls.connect).toHaveBeenLastCalledWith(
-          expect.objectContaining({ host: 'example.com', servername: 'example.com', port: 443 }),
+          expect.objectContaining({ host: 'example.com', servername: 'example.com', port: 443, lookup: publicLookup }),
         );
         expect(socket.destroy).toHaveBeenCalled();
+      });
+
+      it('should not connect to a private IP address', async () => {
+        (tls.connect as jest.Mock).mockClear();
+        await expect(service.checkSslExpiration('10.0.0.1')).rejects.toThrow('does not have a public address');
+        expect(tls.connect).not.toHaveBeenCalled();
       });
 
       it('should throw an error when expiration date cannot be retrieved', async () => {
