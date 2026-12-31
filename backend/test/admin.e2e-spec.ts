@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DbService } from '@src/lib/db/db.service';
@@ -57,8 +58,11 @@ describe('Admin (e2e)', () => {
     });
 
     it('should paginate users', async () => {
-      const { body: first } = await get('users?limit=1&page=1').expect(200);
-      const { body: second } = await get('users?limit=1&page=2').expect(200);
+      // other tests create users at the same time, so only these two are listed
+      const prefix = randomUUID();
+      await Promise.all([1, 2].map((number) => registerUser(app, `${prefix}-${number}@example.com`)));
+      const { body: first } = await get(`users?limit=1&page=1&search=${prefix}`).expect(200);
+      const { body: second } = await get(`users?limit=1&page=2&search=${prefix}`).expect(200);
       expect(first.items).toHaveLength(1);
       expect(first.items[0].id).not.toEqual(second.items[0].id);
     });
