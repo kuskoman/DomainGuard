@@ -1,20 +1,27 @@
-<template>
-  <v-container class="py-10">
-    <v-row>
-      <v-col cols="12" md="6" offset-md="3">
-        <v-card elevation="2" class="p-6">
-          <v-card-title class="text-h5">Register</v-card-title>
-          <v-card-text>
-            <RegisterForm />
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
-  </v-container>
-</template>
+<script setup lang="ts">
+import { RouterLink } from "vue-router";
+import { apiClient } from "@/api/client";
+import type { UserRegisterResponse } from "@/api/interfaces/users.responses";
+import AuthForm from "@/components/auth/AuthForm.vue";
+import { rules } from "@/utils/formUtils";
 
-<style lang="scss" scoped>
-.v-card {
-  border-radius: 16px;
-}
-</style>
+definePage({ meta: { public: true } });
+
+const register = async (credentials: { email: string; password: string }) => {
+  const { data } = await apiClient.post<UserRegisterResponse>("/users/register", credentials);
+  return data.accessToken;
+};
+</script>
+
+<template>
+  <AuthForm
+    title="Sign up"
+    submit-label="Create account"
+    :password-rule="rules.newPassword"
+    password-hint="At least 8 characters"
+    password-autocomplete="new-password"
+    :authenticate="register"
+  >
+    Already have an account? <RouterLink to="/user/login">Log in</RouterLink>
+  </AuthForm>
+</template>

@@ -1,8 +1,10 @@
-import { Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { DomainsRepository } from './domains.repository';
 import { DomainsExpirationService } from './domains-expiration/domains-expiration.service';
 import { CreateDomainInput, FindDomainsByUserInput } from './domains.interfaces';
 import { NotificationsService } from '@src/notifications/notifications.service';
+import { DomainsConfig, domainsConfig } from '@src/config/domains.config';
+import { DomainsOwnershipService } from './domains-ownership/domains-ownership.service';
 import { Domain, NotificationTopic } from '@prisma/client';
 import { SslCertificatesService } from './ssl-certificates/ssl-certificates.service';
 
@@ -20,23 +22,79 @@ export class DomainsService {
     private readonly expirationService: DomainsExpirationService,
     private readonly notificationsService: NotificationsService,
     private readonly sslCertificateService: SslCertificatesService,
+    private readonly ownershipService: DomainsOwnershipService,
+    @Inject(domainsConfig.KEY) private readonly config: DomainsConfig,
   ) {}
 
   public async create(name: string, userId: string) {
-    const input: CreateDomainInput = { name, userId };
+    const input: CreateDomainInput = { name: name.toLowerCase(), userId };
     const domain = await this.domainsRepository.create(input);
 
     this.logger.log(`Domain created: ${domain.name} (ID: ${domain.id}) for user ${userId}`);
 
-    this.updateDomainExpirationDates(domain.id).catch((error) =>
-      this.logger.error(`Error updating domain expiration date: ${JSON.stringify(error)}`),
-    );
-
-    this.refreshDomainCertificates(domain).catch((error) =>
-      this.logger.error(`Error updating SSL certificates: ${JSON.stringify(error)}`),
-    );
+    if (!this.isVerificationPending(domain)) {
+      this.startChecks(domain);
+    }
 
     return domain;
+  }
+
+  /** Domain is not checked until its owner proves that it belongs to them. */
+  public isVerificationPending({ verifiedAt }: Pick<Domain, 'verifiedAt'>): boolean {
+    return this.config.verificationRequired && !verifiedAt;
+  }
+
+  public async verifyWithUser(id: string, userId: string) {
+    const domain = await this.findDomainWithUserValidation(id, userId);
+    if (domain.verifiedAt) {
+      return domain;
+    }
+
+    const isOwner = await this.ownershipService.hasVerificationRecord(domain.name, domain.verificationToken);
+    if (!isOwner) {
+      throw new UnprocessableEntityException('DNS record not found. New records can be visible after some time');
+    }
+
+    const verifiedDomain = await this.domainsRepository.markAsVerified(id);
+    this.logger.log(`Domain verified: ${domain.name} (ID: ${id}) for user ${userId}`);
+    this.startChecks(verifiedDomain);
+
+    return verifiedDomain;
+  }
+
+  public async addHostnameWithUser(id: string, userId: string, name: string) {
+    const domain = await this.findDomainWithUserValidation(id, userId);
+    this.assertVerified(domain);
+
+    const hostname = name.toLowerCase();
+    // ownership of other domains is not verified
+    if (!hostname.endsWith(`.${domain.name.toLowerCase()}`)) {
+      throw new UnprocessableEntityException(`${hostname} is not a subdomain of ${domain.name}`);
+    }
+
+    this.logger.log(`Adding hostname ${hostname} to domain ${domain.name} (ID: ${id})`);
+    return this.sslCertificateService.addHostname(id, hostname);
+  }
+
+  private async getExpirationMetadata(name: string) {
+    try {
+      return await this.expirationService.getExpirationMetadata(name);
+    } catch (error) {
+      this.logger.warn(`Whois server did not respond for domain ${name}: ${(error as Error).message}`);
+      throw new UnprocessableEntityException('The registry of this domain is not responding. Try again later');
+    }
+  }
+
+  private assertVerified(domain: Domain) {
+    if (this.isVerificationPending(domain)) {
+      throw new UnprocessableEntityException('Ownership of the domain is not verified');
+    }
+  }
+
+  private startChecks({ id }: Domain) {
+    this.updateDomainExpirationDates(id).catch((error: Error) =>
+      this.logger.error(`Error updating domain expiration date: ${error.message}`),
+    );
   }
 
   public async findAllWithUser(userId: string) {
@@ -75,7 +133,14 @@ export class DomainsService {
 
   public async updateDomainExpirationDates(id: string) {
     const domain = await this.findDomainWithValidation(id);
-    const expirationMetadata = await this.expirationService.getExpirationMetadata(domain.name);
+    this.assertVerified(domain);
+
+    // certificates do not depend on whois, so they are checked even if it fails
+    this.sslCertificateService
+      .queueDomainRefresh(id)
+      .catch((error: Error) => this.logger.error(`Error queueing SSL certificates refresh: ${error.message}`));
+
+    const expirationMetadata = await this.getExpirationMetadata(domain.name);
 
     if (!expirationMetadata) {
       await this.notificationsService.createNotification(domain.userId, {
@@ -85,7 +150,12 @@ export class DomainsService {
       throw new UnprocessableEntityException('Could not get expiration date');
     }
 
-    const updatedDomain = await this.domainsRepository.updateExpirationMetadata({ id, ...expirationMetadata });
+    const updatedDomain = await this.domainsRepository.updateExpirationMetadata({
+      id,
+      // registries limit the number of requests, then responses do not contain the date, but it is still valid
+      expirationDate: expirationMetadata.expirationDate ?? domain.expirationDate,
+      renewalDate: expirationMetadata.renewalDate ?? domain.renewalDate,
+    });
     const isExpiringSoon =
       updatedDomain.expirationDate &&
       updatedDomain.expirationDate < new Date(Date.now() + this.EXPIRATION_THRESHOLD) &&
@@ -96,22 +166,18 @@ export class DomainsService {
 
     if (isExpiringSoon && wasNotRecentlyNotified) {
       this.logger.log(`Creating notification for domain: ${updatedDomain.name}`);
-      await this.notificationsService.createNotification(updatedDomain.userId, {
-        message: `Domain ${updatedDomain.name} is expiring on ${updatedDomain.expirationDate}`,
-        topic: NotificationTopic.DOMAIN_EXPIRATION,
-      });
+      await this.notificationsService.createNotification(
+        updatedDomain.userId,
+        {
+          message: `Domain ${updatedDomain.name} is expiring on ${updatedDomain.expirationDate?.toISOString()}`,
+          topic: NotificationTopic.DOMAIN_EXPIRATION,
+        },
+        { sendEmail: true },
+      );
+      await this.domainsRepository.updateLastNotifiedAt(updatedDomain.id);
     }
 
-    this.refreshDomainCertificates(updatedDomain).catch((error) =>
-      this.logger.error(`Error updating SSL certificates: ${JSON.stringify(error)}`),
-    );
-
     return updatedDomain;
-  }
-
-  private async refreshDomainCertificates(domain: Domain) {
-    await this.sslCertificateService.findAndInsertCertificatesForDomain(domain.id);
-    await this.sslCertificateService.updateCertificateExpirationDatesForDomain(domain);
   }
 
   private async findDomainWithValidation(id: string) {

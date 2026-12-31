@@ -7,10 +7,11 @@ import { NotificationCreateData } from './notifications.interfaces';
 export class NotificationsRepository {
   constructor(private readonly dbService: DbService) {}
 
-  public async createNotification(userId: string, data: NotificationCreateData) {
+  public async createNotification(userId: string, data: NotificationCreateData, isEmailPending = false) {
     return await this.dbService.notification.create({
       data: {
         ...data,
+        isEmailPending,
         user: {
           connect: {
             id: userId,

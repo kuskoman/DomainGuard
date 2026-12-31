@@ -14,13 +14,19 @@ export class DomainsCronService {
   @Cron('0 12 * * *') // Every day at 12:00
   public async updateAllDomains() {
     this.logger.log('Updating domains');
-    const allDomains = await this.domainsRepository.findAll();
+    const allDomains = (await this.domainsRepository.findAll()).filter(
+      (domain) => !this.domainsService.isVerificationPending(domain),
+    );
     this.logger.log(`Updating ${allDomains.length} domains`);
 
     for (const domain of allDomains) {
       this.logger.log(`Updating domain: ${domain.name} (ID: ${domain.id})`);
-      await this.domainsService.updateDomainExpirationDates(domain.id);
-      this.logger.log(`Finished updating domain: ${domain.name} (ID: ${domain.id})`);
+      try {
+        await this.domainsService.updateDomainExpirationDates(domain.id);
+        this.logger.log(`Finished updating domain: ${domain.name} (ID: ${domain.id})`);
+      } catch (error) {
+        this.logger.error(`Error updating domain ${domain.name}: ${(error as Error).message}`);
+      }
     }
 
     this.logger.log('Finished updating domains');

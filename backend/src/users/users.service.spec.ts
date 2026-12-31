@@ -1,9 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service';
 import { DbService } from '@src/lib/db/db.service';
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, UnprocessableEntityException } from '@nestjs/common';
 import { PrismaPromise, User } from '@prisma/client';
 import { EncryptionService } from '@src/encryption/encryption.service';
+import { EmailsService } from '@src/emails/emails.service';
+import { TokensService } from '@src/tokens/tokens.service';
 import { SessionsService } from '@src/sessions/sessions.service';
 
 describe(UsersService.name, () => {
@@ -22,10 +24,23 @@ describe(UsersService.name, () => {
 
   const encryptionServiceMock = {
     hash: jest.fn(() => 'hashedPassword'),
+    compare: jest.fn(),
   };
 
   const sessionsServiceMock = {
     createSession: jest.fn(),
+    deleteAllSessionsForUser: jest.fn(),
+    deleteOtherSessionsForUser: jest.fn(),
+  };
+
+  const tokensServiceMock = {
+    createToken: jest.fn().mockResolvedValue('token'),
+    useToken: jest.fn(),
+    deleteToken: jest.fn(),
+  };
+  const emailsServiceMock = {
+    queueEmailVerification: jest.fn().mockResolvedValue(undefined),
+    queuePasswordReset: jest.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(async () => {
@@ -35,6 +50,8 @@ describe(UsersService.name, () => {
         { provide: DbService, useValue: dbServiceMock },
         { provide: EncryptionService, useValue: encryptionServiceMock },
         { provide: SessionsService, useValue: sessionsServiceMock },
+        { provide: TokensService, useValue: tokensServiceMock },
+        { provide: EmailsService, useValue: emailsServiceMock },
       ],
     }).compile();
 
@@ -143,6 +160,101 @@ describe(UsersService.name, () => {
       jest.spyOn(dbService.user, 'findUnique').mockResolvedValueOnce(null);
 
       await expect(service.deleteUser('1')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('changePassword', () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+      jest.spyOn(dbService.user, 'findUnique').mockResolvedValueOnce({ id: '1', passwordDigest: 'digest' } as User);
+    });
+
+    it('should save the new password and delete other sessions', async () => {
+      encryptionServiceMock.compare.mockResolvedValueOnce(true);
+
+      await service.changePassword('1', 'session-id', 'old', 'new');
+      expect(encryptionServiceMock.compare).toHaveBeenCalledWith('old', 'digest');
+      expect(dbService.user.update).toHaveBeenCalledWith({
+        where: { id: '1' },
+        data: { passwordDigest: 'hashedPassword' },
+      });
+      expect(sessionsServiceMock.deleteOtherSessionsForUser).toHaveBeenCalledWith('1', 'session-id');
+      expect(tokensServiceMock.deleteToken).toHaveBeenCalledWith('password-reset', '1');
+    });
+
+    it('should throw an error when current password is invalid', async () => {
+      encryptionServiceMock.compare.mockResolvedValueOnce(false);
+
+      await expect(service.changePassword('1', 'session-id', 'wrong', 'new')).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+      expect(dbService.user.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteAccount', () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+      jest.spyOn(dbService.user, 'findUnique').mockResolvedValue({ id: '1', passwordDigest: 'digest' } as User);
+    });
+
+    it('should delete the user with all sessions', async () => {
+      encryptionServiceMock.compare.mockResolvedValueOnce(true);
+
+      await service.deleteAccount('1', 'password');
+      expect(sessionsServiceMock.deleteAllSessionsForUser).toHaveBeenCalledWith('1');
+      expect(dbService.user.delete).toHaveBeenCalledWith({ where: { id: '1' } });
+    });
+
+    it('should throw an error when password is invalid', async () => {
+      encryptionServiceMock.compare.mockResolvedValueOnce(false);
+
+      await expect(service.deleteAccount('1', 'wrong')).rejects.toThrow(UnprocessableEntityException);
+      expect(dbService.user.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('emails', () => {
+    const testUser = { id: '1', email: 'test@example.com', emailVerifiedAt: null } as User;
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      jest.spyOn(dbService.user, 'findUnique').mockResolvedValue(testUser);
+    });
+
+    it('should send a verification email', async () => {
+      await service.sendVerificationEmail('1');
+      expect(tokensServiceMock.createToken).toHaveBeenCalledWith('email-verification', '1');
+      expect(emailsServiceMock.queueEmailVerification).toHaveBeenCalledWith(testUser.email, 'token');
+    });
+
+    it('should not send a verification email when the address is already verified', async () => {
+      jest.spyOn(dbService.user, 'findUnique').mockResolvedValue({ ...testUser, emailVerifiedAt: new Date() });
+      await expect(service.sendVerificationEmail('1')).rejects.toThrow(UnprocessableEntityException);
+    });
+
+    it('should register a user even if the email cannot be sent', async () => {
+      jest.spyOn(dbService.user, 'findUnique').mockResolvedValueOnce(null);
+      jest.spyOn(dbService.user, 'create').mockResolvedValueOnce(testUser);
+      emailsServiceMock.queueEmailVerification.mockRejectedValueOnce(new Error('Redis error'));
+      await expect(service.registerUser({ email: testUser.email, password: 'password' })).resolves.toBeDefined();
+    });
+
+    it('should reset the password, verify the email and delete all sessions', async () => {
+      tokensServiceMock.useToken.mockResolvedValueOnce('1');
+      await service.resetPassword('token', 'newPassword');
+      expect(dbService.user.update).toHaveBeenCalledWith({
+        where: { id: '1' },
+        data: { passwordDigest: 'hashedPassword', emailVerifiedAt: expect.any(Date) },
+      });
+      expect(sessionsServiceMock.deleteAllSessionsForUser).toHaveBeenCalledWith('1');
+    });
+
+    it('should reject invalid tokens', async () => {
+      tokensServiceMock.useToken.mockResolvedValue(null);
+      await expect(service.resetPassword('wrong', 'newPassword')).rejects.toThrow(UnprocessableEntityException);
+      await expect(service.verifyEmail('wrong')).rejects.toThrow(UnprocessableEntityException);
+      expect(dbService.user.update).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,12 +1,72 @@
-ul.styled-list {
-  text-align: left;
-  padding-left: 1rem;
-  list-style-type: disc;
-  margin-top: 1rem;
+@use "@/styles" as *;
 
-  li {
-    margin-bottom: 0.5rem;
-    font-size: 1rem;
-    line-height: 1.5rem;
+:root {
+  @include theme(light);
+
+  @media (prefers-color-scheme: dark) {
+    @include theme(dark);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: color(ground);
+  color: color(ink);
+  font-family: $font-family;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+h1,
+h2 {
+  @include title;
+
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+p {
+  max-width: 65ch;
+  margin: 0;
+}
+
+a {
+  @include focus-ring;
+
+  color: color(brand);
+  text-underline-offset: 0.2em;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
   }
 }

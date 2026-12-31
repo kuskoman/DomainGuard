@@ -10,8 +10,8 @@ export class SslCertificatesRepository {
 
   constructor(private readonly dbService: DbService) {}
 
-  public async findAllDomains() {
-    return await this.dbService.domain.findMany();
+  public async findAllDomains(verifiedOnly = false) {
+    return await this.dbService.domain.findMany({ where: verifiedOnly ? { verifiedAt: { not: null } } : {} });
   }
 
   /** Finds certificates that are expiring within the given treshold.
@@ -44,9 +44,16 @@ export class SslCertificatesRepository {
     return certificates;
   }
 
-  public async findOne(certificateId: string) {
-    return await this.dbService.sslCertificate.findUniqueOrThrow({
+  public async findOneWithUser(certificateId: string, userId: string) {
+    return await this.dbService.sslCertificate.findFirst({
+      where: { id: certificateId, domain: { userId } },
+    });
+  }
+
+  public async findOneWithDomain(certificateId: string) {
+    return await this.dbService.sslCertificate.findUnique({
       where: { id: certificateId },
+      include: { domain: true },
     });
   }
 
@@ -77,11 +84,12 @@ export class SslCertificatesRepository {
     return result;
   }
 
-  public async findNewHostnames(allHostnames: string[]) {
+  public async findNewHostnames(domainId: string, allHostnames: string[]) {
     const existingCertificates = await this.dbService.sslCertificate.findMany({
       where: {
+        domainId,
         hostname: {
-          notIn: allHostnames,
+          in: allHostnames,
         },
       },
       select: {
@@ -123,7 +131,27 @@ export class SslCertificatesRepository {
       data: {
         expirationDate,
         lastCheckedAt: now,
+        lastError: null,
       },
+    });
+  }
+
+  public async updateLastError(certificateId: string, lastError: string) {
+    return await this.dbService.sslCertificate.update({
+      where: { id: certificateId },
+      data: {
+        lastError,
+        lastCheckedAt: new Date(),
+      },
+    });
+  }
+
+  /** The hostname could have been found automatically before */
+  public async saveManualHostname(domainId: string, hostname: string) {
+    return await this.dbService.sslCertificate.upsert({
+      where: { domainId_hostname: { domainId, hostname } },
+      create: { domainId, hostname, isManual: true },
+      update: { isManual: true },
     });
   }
 
@@ -135,6 +163,7 @@ export class SslCertificatesRepository {
         domainId: domain.id,
         hostname,
       })),
+      skipDuplicates: true,
     });
 
     this.logger.debug(`Created ${hostnames.length} hostnames for domain: ${domain.name}`);

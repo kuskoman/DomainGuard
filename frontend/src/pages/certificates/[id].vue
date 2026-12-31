@@ -1,95 +1,68 @@
-<template>
-  <v-container class="py-4">
-    <v-card class="mx-auto" max-width="600" elevation="2">
-      <v-card-title> SSL Certificate Details </v-card-title>
-      <v-divider></v-divider>
-      <v-card-text>
-        <div class="mb-4"><strong>Hostname:</strong> {{ certificate?.hostname || "Loading..." }}</div>
-        <div class="mb-4">
-          <strong>Expiration Date: </strong>
-          <FormattedDate v-if="certificate?.expirationDate" :date="certificate.expirationDate" />
-          <span v-else>N/A</span>
-        </div>
-        <div class="mb-4">
-          <strong>Last Checked: </strong>
-          <FormattedDate v-if="certificate?.lastCheckedAt" :date="certificate.lastCheckedAt" />
-          <span v-else>N/A</span>
-        </div>
-        <div class="mb-4">
-          <strong>Created At: </strong>
-          <FormattedDate :date="certificate.createdAt" v-if="certificate?.createdAt" />
-          <span v-else>N/A</span>
-        </div>
-        <div class="mb-4">
-          <strong>Updated At: </strong>
-          <FormattedDate :date="certificate.updatedAt" v-if="certificate?.updatedAt" />
-          <span v-else>N/A</span>
-        </div>
-      </v-card-text>
-      <v-divider></v-divider>
-      <v-card-actions>
-        <v-btn color="primary" :loading="loading" @click="refreshCertificate">Refresh Certificate</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-container>
-</template>
-
 <script setup lang="ts">
-import { ref, onMounted, watch } from "vue";
-import { useRoute } from "vue-router";
+import { onMounted, ref } from "vue";
+import { RouterLink, useRoute } from "vue-router";
 import { apiClient } from "@/api/client";
-import { AlertType, useAlertStore } from "@/stores/alerts";
-import FormattedDate from "@/components/generic/FormattedDate.vue";
+import { getErrorStatus } from "@/api/errors";
 import type { SslCertificate } from "@/api/interfaces/domains.responses";
+import ExpirySummary from "@/components/expiry/ExpirySummary.vue";
+import BaseButton from "@/components/ui/BaseButton.vue";
+import PageHeader from "@/components/ui/PageHeader.vue";
+import { usePolling } from "@/composables/usePolling";
+import { useRequest } from "@/composables/useRequest";
 
-const route = useRoute();
-const alertsStore = useAlertStore();
+const { id } = useRoute("/certificates/[id]").params;
+const { isPending, run } = useRequest();
 
-interface RouteParams {
-  id: string;
-}
-
-const certificate = ref<null | SslCertificate>(null);
-const loading = ref(false);
-
-const routeParams = route.params as RouteParams;
+const certificate = ref<SslCertificate | null>(null);
+const isMissing = ref(false);
+let previousCheck: string | null = null;
 
 const fetchCertificate = async () => {
-  const certificateId = routeParams.id;
-  loading.value = true;
-  try {
-    const { data } = await apiClient.get<SslCertificate>(`/certificates/${certificateId}`);
-    certificate.value = data;
-  } catch (error) {
-    alertsStore.addAlert(AlertType.Error, "Failed to fetch certificate details.");
-  } finally {
-    loading.value = false;
-  }
+  await run(async () => {
+    try {
+      const { data } = await apiClient.get<SslCertificate>(`/certificates/${id}`);
+      certificate.value = data;
+    } catch (error) {
+      if (getErrorStatus(error) !== 404) throw error;
+      isMissing.value = true;
+    }
+  });
 };
 
-const refreshCertificate = async () => {
-  const certificateId = routeParams.id;
-  loading.value = true;
-  try {
-    await apiClient.post(`/certificates/${certificateId}/refresh`);
-    alertsStore.addAlert(AlertType.Success, "Certificate refresh queued.");
-  } catch (error) {
-    alertsStore.addAlert(AlertType.Error, "Failed to refresh certificate.");
-  } finally {
-    loading.value = false;
+const { start } = usePolling(
+  fetchCertificate,
+  () => isMissing.value || (certificate.value?.lastCheckedAt ?? null) !== previousCheck
+);
+
+onMounted(async () => {
+  await fetchCertificate();
+  start();
+});
+
+const refresh = async () => {
+  previousCheck = certificate.value?.lastCheckedAt ?? null;
+  if (await run(() => apiClient.post(`/certificates/${id}/refresh`), "Checking the certificate.")) {
+    start();
   }
 };
-
-onMounted(fetchCertificate);
-watch(() => routeParams.id, fetchCertificate);
 </script>
 
-<style scoped>
-.v-card {
-  border-radius: 16px;
-}
-
-.mb-4 {
-  margin-bottom: 16px;
-}
-</style>
+<template>
+  <template v-if="certificate">
+    <PageHeader :title="certificate.hostname">
+      <template #before><RouterLink to="/domains">All domains</RouterLink></template>
+      <template #actions>
+        <BaseButton variant="quiet" :loading="isPending" @click="refresh">Check now</BaseButton>
+      </template>
+    </PageHeader>
+    <ExpirySummary
+      :expiration-date="certificate.expirationDate"
+      :last-checked-at="certificate.lastCheckedAt"
+      :created-at="certificate.createdAt"
+      :error="certificate.lastError"
+    />
+  </template>
+  <PageHeader v-else-if="isMissing" title="Certificate not found">
+    <p>It could have been deleted. <RouterLink to="/domains">Go to your domains</RouterLink></p>
+  </PageHeader>
+</template>

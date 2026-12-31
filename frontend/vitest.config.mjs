@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import viteConfig from "./vite.config.mjs";
 
 export default defineConfig({
@@ -6,10 +6,6 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "jsdom",
-    server: {
-      deps: {
-        inline: ["vuetify"],
-      },
-    },
+    exclude: [...configDefaults.exclude, "tests/**"],
   },
 });

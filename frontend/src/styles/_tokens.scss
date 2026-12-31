@@ -1,0 +1,41 @@
+// Colors are exposed as CSS custom properties, because they change with the color scheme.
+$themes: (
+  light: (
+    ground: #ffffff,
+    soft: #edf4f5,
+    line: #cfdddf,
+    ink: #10262c,
+    muted: #4d666d,
+    brand: #00566a,
+    brand-strong: #003d4c,
+    on-brand: #ffffff,
+    warn: #f0a81c,
+    warn-text: #855300,
+    danger: #cf3a1b,
+    danger-text: #b52f13,
+    on-danger: #ffffff,
+  ),
+  dark: (
+    ground: #0b1b20,
+    soft: #132a31,
+    line: #28464f,
+    ink: #e6f1f3,
+    muted: #9db7bd,
+    brand: #5fc4d9,
+    brand-strong: #8fdaea,
+    on-brand: #06222a,
+    warn: #f2b33a,
+    warn-text: #f5c76c,
+    danger: #ff7a5c,
+    danger-text: #ff9d86,
+    on-danger: #2b0a02,
+  ),
+);
+
+$font-family: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+$radius: 6px;
+$page-width: 1120px;
+$breakpoints: (
+  phone: 640px,
+  tablet: 900px,
+);

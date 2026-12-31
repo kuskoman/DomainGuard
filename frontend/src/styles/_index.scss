@@ -1,0 +1,4 @@
+// Shared code without any CSS output. Usage in components: @use "@/styles" as *;
+@forward "tokens";
+@forward "functions";
+@forward "mixins";

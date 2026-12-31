@@ -53,7 +53,11 @@ export class SessionsService {
    */
   public async retrieveSession(base64SessionToken: string): Promise<RetrieveSessionPayload | null> {
     const sessionToken = Buffer.from(base64SessionToken, 'base64').toString();
-    const [userId, sessionId, sessionSecret] = sessionToken.split(':');
+    const [userId, sessionId, sessionSecret, ...rest] = sessionToken.split(':');
+    if (!userId || !sessionId || !sessionSecret || rest.length > 0) {
+      return null;
+    }
+
     const sessionKey = this.getSessionKey(userId, sessionId);
     const sessionData = await this.getSession(sessionKey);
     if (!sessionData) {
@@ -127,6 +131,19 @@ export class SessionsService {
     const sessionKeys = await this.getAllSessionKeys(userId);
     await Promise.all(sessionKeys.map((key) => this.redisService.del(key)));
     this.logger.log(`All sessions deleted for user ${userId}`);
+  }
+
+  public async deleteOtherSessionsForUser(userId: string, currentSessionId: string) {
+    const currentSessionKey = this.getSessionKey(userId, currentSessionId);
+    const sessionKeys = await this.getAllSessionKeys(userId);
+    const otherSessionKeys = sessionKeys.filter((key) => key !== currentSessionKey);
+    await Promise.all(otherSessionKeys.map((key) => this.redisService.del(key)));
+    this.logger.log(`${otherSessionKeys.length} other sessions deleted for user ${userId}`);
+  }
+
+  public async isSessionActive(userId: string, sessionId: string): Promise<boolean> {
+    const exists = await this.redisService.exists(this.getSessionKey(userId, sessionId));
+    return exists > 0;
   }
 
   private async getAllSessionKeys(userId: string) {

@@ -1,65 +1,73 @@
-<template>
-  <v-container>
-    <v-row>
-      <v-col cols="12">
-        <v-card class="p-4">
-          <v-card-title>
-            All Notifications
-            <v-spacer />
-            <v-btn color="primary" :disabled="allRead" @click="markAllAsRead"> Mark All as Read </v-btn>
-          </v-card-title>
-          <v-card-text>
-            <v-list>
-              <v-list-item
-                v-for="notification in notifications"
-                :key="notification.id"
-                :class="{ 'v-list-item--disabled': notification.status === 'READ' }"
-                :clickable="notification.status === 'UNREAD'"
-                @click="notification.status === 'UNREAD' && markAsRead(notification.id)"
-              >
-                <v-list-item-content>
-                  <v-list-item-title>{{ notification.message }}</v-list-item-title>
-                  <v-list-item-subtitle>
-                    <FormattedDate :date="notification.createdAt" />
-                  </v-list-item-subtitle>
-                </v-list-item-content>
-                <v-list-item-icon>
-                  <v-icon :color="notification.status === 'UNREAD' ? 'primary' : 'grey'"> mdi-bell </v-icon>
-                </v-list-item-icon>
-              </v-list-item>
-            </v-list>
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
-  </v-container>
-</template>
-
 <script setup lang="ts">
+import BaseButton from "@/components/ui/BaseButton.vue";
+import PageHeader from "@/components/ui/PageHeader.vue";
+import { useRequest } from "@/composables/useRequest";
 import { useNotificationsStore } from "@/stores/notifications";
-import { computed, onMounted } from "vue";
+import { formatRelative } from "@/utils/dates";
 
-const notificationsStore = useNotificationsStore();
-const notifications = computed(() => notificationsStore.notifications);
-
-const allRead = computed(() => notificationsStore.unreadCount === 0);
-
-const markAsRead = async (id: number) => {
-  await notificationsStore.markAsRead(id);
-};
-
-const markAllAsRead = async () => {
-  await notificationsStore.markAllAsRead();
-};
-
-onMounted(async () => {
-  await notificationsStore.fetchAllNotifications();
-});
+const store = useNotificationsStore();
+const { run } = useRequest();
 </script>
 
-<style scoped>
-.v-list-item--disabled {
-  pointer-events: none;
-  opacity: 0.6;
+<template>
+  <PageHeader title="Notifications">
+    <template #actions>
+      <BaseButton v-if="store.unreadCount" variant="quiet" @click="run(() => store.markAllAsRead())">
+        Mark all as read
+      </BaseButton>
+    </template>
+  </PageHeader>
+  <ul v-if="store.notifications.length" aria-label="Notifications">
+    <li
+      v-for="{ id, message, status, createdAt } in store.notifications"
+      :key="id"
+      :class="{ unread: status === 'UNREAD' }"
+    >
+      <p>{{ message }}</p>
+      <time :datetime="createdAt">{{ formatRelative(createdAt) }}</time>
+      <BaseButton v-if="status === 'UNREAD'" variant="quiet" @click="run(() => store.markAsRead(id))">
+        Mark as read
+      </BaseButton>
+    </li>
+  </ul>
+  <p v-else>
+    Nothing here. You will be notified 30 days before a domain expires, and 7 days before a certificate does.
+  </p>
+</template>
+
+<style lang="scss" scoped>
+@use "@/styles" as *;
+
+ul {
+  @include ruled-list;
+
+  border-top: 2px solid color(ink);
+}
+
+li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 9rem;
+  gap: space(1) space(6);
+  align-items: center;
+  min-height: 4.75rem;
+  padding-block: space(4);
+
+  @include until(phone) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: space(3);
+  }
+}
+
+p {
+  overflow-wrap: anywhere;
+}
+
+.unread p {
+  font-weight: 600;
+}
+
+time {
+  color: color(muted);
+  font-size: 0.875rem;
 }
 </style>

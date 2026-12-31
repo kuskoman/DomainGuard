@@ -58,6 +58,14 @@ describe(DomainsController.name, () => {
     });
   });
 
+  describe('remove method', () => {
+    it('should remove a domain of a user', async () => {
+      const result = await controller.remove(testDomain.userId, { id: testDomain.id });
+      expect(result).toEqual(testDomain);
+      expect(domainsServiceMock.removeWithUser).toHaveBeenCalledWith(testDomain.id, testDomain.userId);
+    });
+  });
+
   describe('refreshDomainExpiration method', () => {
     it('should update the expiration date of a domain for a user', async () => {
       const result = await controller.refreshDomainExpirations({ userId: testDomain.userId } as any, {
@@ -83,6 +91,7 @@ const testDomain = {
   name: 'example.com',
   userId: 'test-user-id',
   lastNotifiedAt: new Date(),
+  isVerificationPending: false,
 };
 
 const testDomainWithCertificates = {
@@ -97,6 +106,8 @@ const testDomainWithCertificates = {
       createdAt: new Date(),
       updatedAt: new Date(),
       lastNotifiedAt: new Date(),
+      lastError: null,
+      isManual: false,
     },
   ],
 };
@@ -107,8 +118,10 @@ const testExpirationDateDomain = {
 };
 
 const domainsServiceMock = {
+  isVerificationPending: jest.fn().mockReturnValue(false),
   create: jest.fn().mockResolvedValue(testDomain),
   findAllWithUser: jest.fn().mockResolvedValue([testDomain]),
   findOneWithUser: jest.fn().mockResolvedValue(testDomainWithCertificates),
+  removeWithUser: jest.fn().mockResolvedValue(testDomain),
   updateDomainExpirationDateWithUser: jest.fn().mockResolvedValue(testExpirationDateDomain),
 };

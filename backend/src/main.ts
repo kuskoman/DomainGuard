@@ -1,6 +1,8 @@
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
+import { configureApp } from './configureApp';
 import { BaseConfig, baseConfig } from './config/base.config';
 import 'source-map-support/register';
 import { setupSwagger } from './swagger';
@@ -11,7 +13,7 @@ const bootstrap = async () => {
   const customLogger = new NestTransportLogger({
     transports: [new DefaultTransportConsole('DG')],
   });
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: customLogger,
     bufferLogs: true,
   });
@@ -23,8 +25,7 @@ const bootstrap = async () => {
   };
   app.enableCors(corsOptions);
 
-  app.setGlobalPrefix('api');
-  app.useGlobalPipes(new ValidationPipe());
+  configureApp(app);
   const { port, swaggerEnabled } = app.get<BaseConfig>(baseConfig.KEY);
 
   if (swaggerEnabled) {

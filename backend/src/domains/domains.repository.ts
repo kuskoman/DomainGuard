@@ -16,7 +16,7 @@ export class DomainsRepository {
     const { name, userId } = input;
 
     const existingDomain = await this.db.domain.findFirst({
-      where: { name },
+      where: { name, userId },
     });
 
     if (existingDomain) {
@@ -45,6 +45,10 @@ export class DomainsRepository {
     return await this.db.domain.findMany({
       where: {
         user: { id: userId },
+      },
+      // there can be hundreds of certificates, so only data needed for statistics is returned
+      include: {
+        sslCertificates: { select: { hostname: true, expirationDate: true, lastCheckedAt: true } },
       },
     });
   }
@@ -118,11 +122,25 @@ export class DomainsRepository {
   }
 
   public async updateExpirationMetadata(input: UpdateExpirationDateInput) {
-    const { id, expirationDate } = input;
+    const { id, expirationDate, renewalDate } = input;
 
     return await this.db.domain.update({
       where: { id },
-      data: { expirationDate, lastCheckedAt: new Date() },
+      data: { expirationDate, renewalDate, lastCheckedAt: new Date() },
+    });
+  }
+
+  public async markAsVerified(id: string) {
+    return await this.db.domain.update({
+      where: { id },
+      data: { verifiedAt: new Date() },
+    });
+  }
+
+  public async updateLastNotifiedAt(id: string, lastNotifiedAt: Date = new Date()) {
+    return await this.db.domain.update({
+      where: { id },
+      data: { lastNotifiedAt },
     });
   }
 

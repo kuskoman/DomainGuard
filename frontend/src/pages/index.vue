@@ -1,71 +1,71 @@
-<template>
-  <v-container class="text-center py-10">
-    <v-row>
-      <v-col cols="12" md="8" offset-md="2">
-        <h1 class="display-3 mb-6 primary--text">DomainGuard</h1>
-        <p class="subtitle-1 mb-6">
-          DomainGuard is a powerful tool for monitoring the validity of domains and SSL certificates, ensuring online
-          safety for businesses and individuals.
-        </p>
-        <v-btn color="primary" large elevation="2" :to="getStartedLink"> Get Started </v-btn>
-      </v-col>
-    </v-row>
-    <v-row class="mt-10">
-      <v-col cols="12" md="6">
-        <v-card elevation="2" class="rounded-card">
-          <v-card-title>Key Features</v-card-title>
-          <v-card-text>
-            <ul class="styled-list">
-              <li>Automatic subdomain discovery</li>
-              <li>SSL certificate status monitoring</li>
-              <li>Expiration notifications</li>
-              <li>User dashboard with detailed status</li>
-            </ul>
-          </v-card-text>
-        </v-card>
-      </v-col>
-      <v-col cols="12" md="6">
-        <v-card elevation="2" class="rounded-card">
-          <v-card-title>Who is it for?</v-card-title>
-          <v-card-text>
-            <ul class="styled-list">
-              <li>Website administrators</li>
-              <li>Hosting companies</li>
-              <li>Businesses with an online presence</li>
-              <li>Individuals with personal websites</li>
-            </ul>
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
-  </v-container>
-</template>
-
 <script setup lang="ts">
-import { computed } from "vue";
+import BaseButton from "@/components/ui/BaseButton.vue";
+import ExpiryList from "@/components/expiry/ExpiryList.vue";
 import { useUserStore } from "@/stores/user";
+
+definePage({ meta: { public: true } });
 
 const userStore = useUserStore();
 
-const registerLink = "/user/register";
-const domainsLink = "/domains";
+const DAY = 24 * 60 * 60 * 1000;
+const createExample = (name: string, days: number) => ({
+  id: name,
+  name,
+  expirationDate: new Date(Date.now() + (days + 0.5) * DAY).toISOString(),
+  lastCheckedAt: null,
+  createdAt: new Date().toISOString(),
+});
 
-const getStartedLink = computed(() => (userStore.accessToken ? domainsLink : registerLink));
+const examples = [
+  createExample("shop.example.com", 4),
+  createExample("example.com", 23),
+  createExample("api.example.com", 71),
+  createExample("example.org", 312),
+];
 </script>
 
+<template>
+  <section class="intro">
+    <h1>Know when your domains and certificates run out</h1>
+    <p>
+      Add a domain once. DomainGuard finds its SSL certificates, checks them every two hours and warns you 30 days
+      before a domain expires, and 7 days before a certificate does.
+    </p>
+    <div class="actions">
+      <BaseButton v-if="userStore.isLoggedIn" to="/domains">Open your domains</BaseButton>
+      <template v-else>
+        <BaseButton to="/user/register">Create account</BaseButton>
+        <BaseButton to="/user/login" variant="quiet">Log in</BaseButton>
+      </template>
+    </div>
+  </section>
+  <ExpiryList :items="examples" label="Example" />
+</template>
+
 <style lang="scss" scoped>
+@use "@/styles" as *;
+
+.intro {
+  display: grid;
+  gap: space(5);
+  max-width: 42rem;
+  margin-block: space(8) space(16);
+
+  @include until(phone) {
+    margin-block: space(2) space(10);
+  }
+}
+
 h1 {
-  font-size: 2.5rem;
-  margin-bottom: 1.5rem;
+  font-size: clamp(2.25rem, 1.5rem + 3.4vw, 3.75rem);
 }
 
-.v-card.rounded-card {
-  border-radius: 16px;
-  padding: 1.5rem;
+p {
+  font-size: 1.125rem;
 }
 
-.styled-list {
-  list-style-type: none;
-  padding-left: 0;
+.actions {
+  display: flex;
+  gap: space(3);
 }
 </style>

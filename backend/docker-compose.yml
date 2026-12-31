@@ -55,3 +55,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # receives all emails during development
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - '${SMTP_PORT:-1025}:1025'
+      - '${MAILPIT_PORT:-8025}:8025'

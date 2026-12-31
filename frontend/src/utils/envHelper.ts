@@ -4,7 +4,7 @@ const baseEnvVars = {
 
 export const getEnv = (envName: keyof typeof baseEnvVars): string => {
   const baseValue = baseEnvVars[envName];
-  const environment: Record<string, string> = (window as any)?.__environment;
+  const environment = (window as { __environment?: Record<string, string> }).__environment;
 
   return environment?.[envName] || baseValue;
 };

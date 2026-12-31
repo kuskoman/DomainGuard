@@ -1,85 +1,180 @@
-<template>
-  <v-container class="py-4">
-    <v-card class="mx-auto" max-width="1200" elevation="2">
-      <v-card-text>
-        <div class="text-h6 font-weight-bold">Domain Details</div>
-        <p class="text-h5 font-weight-black">
-          {{ domain?.name || "Loading..." }}
-        </p>
-      </v-card-text>
-      <v-divider></v-divider>
-      <v-card-text v-if="domain">
-        <DomainInfo :domain="domain" />
-        <DomainCertificatesList :certificates="domain.sslCertificates" />
-      </v-card-text>
-      <v-card-text v-else class="d-flex flex-column align-center py-4">
-        <v-progress-circular indeterminate color="primary" size="32" />
-        <p class="mt-4">Fetching domain details...</p>
-      </v-card-text>
-      <v-divider></v-divider>
-      <v-card-actions>
-        <v-btn color="primary" :loading="loading" @click="refreshDomain"> Refresh Domain </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-container>
-</template>
-
 <script setup lang="ts">
-import { ref, onMounted, watch } from "vue";
-import { useRoute } from "vue-router";
+import { computed, onMounted, ref, useTemplateRef } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import { apiClient } from "@/api/client";
-import { AlertType, useAlertStore } from "@/stores/alerts";
-import type { Domain } from "@/api/interfaces/domains.responses";
+import { getErrorStatus } from "@/api/errors";
+import type { DomainDetails, SslCertificate } from "@/api/interfaces/domains.responses";
+import AddSubdomainForm from "@/components/domains/AddSubdomainForm.vue";
+import DomainVerification from "@/components/domains/DomainVerification.vue";
+import SubdomainStatistics from "@/components/domains/SubdomainStatistics.vue";
+import ExpiryList from "@/components/expiry/ExpiryList.vue";
+import ExpirySummary from "@/components/expiry/ExpirySummary.vue";
+import BaseButton from "@/components/ui/BaseButton.vue";
+import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
+import PageHeader from "@/components/ui/PageHeader.vue";
+import TextField from "@/components/ui/TextField.vue";
+import { usePolling } from "@/composables/usePolling";
+import { useRequest } from "@/composables/useRequest";
+import { isCheckFinished } from "@/utils/domainChecks";
 
-interface RouteParams {
-  id: string;
-}
+/** The search is useful only for longer lists */
+const SEARCH_THRESHOLD = 8;
 
-const route = useRoute();
-const params = route.params as RouteParams;
-const domain = ref<null | Domain>(null);
-const loading = ref(false);
-const alertsStore = useAlertStore();
+const { id } = useRoute("/domains/[id]").params;
+const router = useRouter();
+const { isPending, run } = useRequest();
+
+const domain = ref<DomainDetails | null>(null);
+const isMissing = ref(false);
+const search = ref("");
+const deleteDialog = useTemplateRef("deleteDialog");
+/** After a refresh, new hostnames can appear when all known certificates are already checked */
+let isSearching = false;
 
 const fetchDomain = async () => {
-  loading.value = true;
-  try {
-    const { data } = await apiClient.get(`/domains/${params.id}`);
-    domain.value = data;
-  } catch (error) {
-    alertsStore.addAlert(AlertType.Error, "Failed to fetch domain details.");
-  } finally {
-    loading.value = false;
-  }
+  await run(async () => {
+    try {
+      const { data } = await apiClient.get<DomainDetails>(`/domains/${id}`);
+      domain.value = data;
+    } catch (error) {
+      if (getErrorStatus(error) !== 404) throw error;
+      isMissing.value = true;
+    }
+  });
 };
 
-const refreshDomain = async () => {
-  loading.value = true;
-  try {
-    await apiClient.post(`/domains/${params.id}/refresh`);
-    alertsStore.addAlert(AlertType.Success, "Domain refresh queued.");
-  } catch (error) {
-    alertsStore.addAlert(AlertType.Error, "Failed to refresh domain.");
-  } finally {
-    loading.value = false;
-  }
-};
-
-watch(
-  () => params.id,
-  () => fetchDomain(),
-  { immediate: true }
+const { isPolling, start } = usePolling(
+  fetchDomain,
+  () =>
+    isMissing.value ||
+    !!domain.value?.isVerificationPending ||
+    (!isSearching && !!domain.value && isCheckFinished(domain.value))
 );
 
-onMounted(fetchDomain);
+/** Called when there is something new to wait for */
+const reload = async () => {
+  await fetchDomain();
+  start();
+};
+
+const refresh = async () => {
+  if (await run(() => apiClient.post(`/domains/${id}/refresh`), "Checking the domain and its certificates.")) {
+    isSearching = true;
+    await reload();
+  }
+};
+
+onMounted(reload);
+
+const remove = async () => {
+  if (await run(() => apiClient.delete(`/domains/${id}`), `${domain.value?.name} deleted.`)) {
+    await router.push("/domains");
+  }
+};
+
+const matching = computed(() => {
+  const query = search.value.trim().toLowerCase();
+  return (domain.value?.sslCertificates ?? []).filter(({ hostname }) => hostname.includes(query));
+});
+
+/** crt.sh returns also old and internal hostnames, which usually do not respond */
+const isUnknown = ({ expirationDate, lastCheckedAt, isManual }: SslCertificate) =>
+  !expirationDate && !!lastCheckedAt && !isManual;
+const unknownCount = computed(() => matching.value.filter(isUnknown).length);
+const areUnknownVisible = ref(false);
+
+const certificates = computed(() =>
+  matching.value
+    .filter((certificate) => areUnknownVisible.value || !isUnknown(certificate))
+    .map(({ hostname, lastError, ...certificate }) => ({
+      ...certificate,
+      name: hostname,
+      error: lastError,
+      to: `/certificates/${certificate.id}`,
+    }))
+);
+
+const toggleLabel = computed(() => {
+  const action = areUnknownVisible.value ? "Hide" : "Show";
+  return `${action} ${unknownCount.value} ${unknownCount.value === 1 ? "hostname" : "hostnames"} without a certificate`;
+});
 </script>
 
-<style scoped>
-.v-card {
-  border-radius: 16px;
+<template>
+  <template v-if="domain">
+    <PageHeader :title="domain.name">
+      <template #before><RouterLink to="/domains">All domains</RouterLink></template>
+      <template #actions>
+        <BaseButton v-if="!domain.isVerificationPending" variant="quiet" :loading="isPending" @click="refresh"
+          >Check now</BaseButton
+        >
+        <BaseButton variant="quiet" @click="deleteDialog?.open()">Delete</BaseButton>
+      </template>
+    </PageHeader>
+    <DomainVerification v-if="domain.isVerificationPending" :domain="domain" @verified="reload" />
+    <ExpirySummary
+      v-else
+      :expiration-date="domain.expirationDate"
+      :last-checked-at="domain.lastCheckedAt"
+      :created-at="domain.createdAt"
+      :renewal-date="domain.renewalDate"
+    />
+
+    <SubdomainStatistics
+      v-if="!domain.isVerificationPending"
+      :domain-name="domain.name"
+      :certificates="domain.sslCertificates"
+    />
+
+    <section v-if="!domain.isVerificationPending">
+      <h2>SSL certificates</h2>
+      <TextField
+        v-if="domain.sslCertificates.length > SEARCH_THRESHOLD"
+        v-model="search"
+        class="search"
+        label="Find a hostname"
+        type="search"
+      />
+      <ExpiryList v-if="certificates.length" :items="certificates" label="SSL certificates" />
+      <p v-else-if="search && !unknownCount">No hostname contains “{{ search }}”.</p>
+      <p v-else-if="unknownCount">None of the hostnames responded with a certificate.</p>
+      <p v-else-if="isPolling">Looking for certificates…</p>
+      <p v-else>Certificates have not been checked yet, because the checking service is busy or not running.</p>
+      <BaseButton v-if="unknownCount" class="toggle" variant="quiet" @click="areUnknownVisible = !areUnknownVisible">
+        {{ toggleLabel }}
+      </BaseButton>
+      <AddSubdomainForm :domain-id="domain.id" :domain-name="domain.name" @added="reload" />
+    </section>
+
+    <ConfirmDialog
+      ref="deleteDialog"
+      :title="`Delete ${domain.name}?`"
+      confirm-label="Delete domain"
+      :loading="isPending"
+      @confirm="remove"
+    >
+      <p>Its certificates will be deleted as well, and you will not be notified about them anymore.</p>
+    </ConfirmDialog>
+  </template>
+  <PageHeader v-else-if="isMissing" title="Domain not found">
+    <p>It could have been deleted. <RouterLink to="/domains">Go to your domains</RouterLink></p>
+  </PageHeader>
+</template>
+
+<style lang="scss" scoped>
+@use "@/styles" as *;
+
+section {
+  display: grid;
+  gap: space(5);
+  margin-top: space(14);
 }
 
-.text-h6 {
-  margin-bottom: 8px;
+.search {
+  max-width: 24rem;
+}
+
+.toggle {
+  justify-self: start;
 }
 </style>

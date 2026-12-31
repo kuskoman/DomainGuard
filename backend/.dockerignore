@@ -47,7 +47,7 @@ jest.*config.js
 
 # Configuration files
 .dockerignore
-.eslintrc.js
+eslint.config.js
 .gitignore
 .prettierrc
 Dockerfile

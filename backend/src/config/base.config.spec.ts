@@ -1,6 +1,6 @@
 import { baseConfig } from './base.config';
 
-describe(baseConfig.KEY, () => {
+describe(String(baseConfig.KEY), () => {
   const resetEnv = () => {
     delete process.env.PORT;
     delete process.env.NODE_ENV;

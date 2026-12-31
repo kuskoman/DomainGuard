@@ -11,7 +11,7 @@ export default [
 
   {
     name: "app/files-to-ignore",
-    ignores: ["**/dist/**", "**/dist-ssr/**", "**/coverage/**"],
+    ignores: ["**/dist/**", "**/dist-ssr/**", "**/coverage/**", "**/playwright-report/**", "**/test-results/**"],
   },
 
   ...pluginVue.configs["flat/recommended"],
@@ -34,14 +34,17 @@ export default [
       ],
       "vue/multi-word-component-names": "off",
       "vue/max-attributes-per-line": "off",
+      "vue/singleline-html-element-content-newline": "off",
+      "vue/html-self-closing": "off",
+      "vue/html-indent": "off",
+      "vue/html-closing-bracket-newline": "off",
     },
-    overrides: [
-      {
-        files: ["**/*.spec.{ts,tsx}"],
-        rules: {
-          "@typescript-eslint/no-explicit-any": "off",
-        },
-      },
-    ],
+  },
+
+  {
+    files: ["**/*.spec.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
   },
 ];
