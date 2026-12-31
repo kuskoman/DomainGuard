@@ -19,7 +19,10 @@ const fetchDomains = async () => {
   });
 };
 
-const { start } = usePolling(fetchDomains, () => !!domains.value?.every(({ lastCheckedAt }) => lastCheckedAt));
+const { start } = usePolling(
+  fetchDomains,
+  () => !!domains.value?.every(({ lastCheckedAt, isVerificationPending }) => lastCheckedAt || isVerificationPending)
+);
 
 const reload = async () => {
   await fetchDomains();

@@ -37,3 +37,9 @@ export const cleanDomainName = (value: string): string =>
     .replace(/^[a-zA-Z]+:\/\//, "")
     .replace(/[/?#].*$/, "")
     .toLowerCase();
+
+/** Accepts both a full hostname, and only the part before the domain. */
+export const getSubdomainHostname = (value: string, domainName: string): string => {
+  const hostname = cleanDomainName(value);
+  return hostname.endsWith(`.${domainName}`) ? hostname : `${hostname}.${domainName}`;
+};

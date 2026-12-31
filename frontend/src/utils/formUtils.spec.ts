@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanDomainName, rules, validate } from "./formUtils";
+import { cleanDomainName, getSubdomainHostname, rules, validate } from "./formUtils";
 
 const { required, email, newPassword } = rules;
 
@@ -83,5 +83,15 @@ describe("Validation Utils", () => {
         expect(rules.domain(domain)).toBe("Enter a valid domain name, for example example.com.");
       });
     });
+  });
+});
+
+describe("getSubdomainHostname", () => {
+  it.each([
+    ["api", "api.example.com"],
+    ["https://API.example.com/path", "api.example.com"],
+    ["a.b", "a.b.example.com"],
+  ])("changes %s to %s", (value, expected) => {
+    expect(getSubdomainHostname(value, "example.com")).toBe(expected);
   });
 });

@@ -4,6 +4,9 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { apiClient } from "@/api/client";
 import { getErrorStatus } from "@/api/errors";
 import type { DomainDetails, SslCertificate } from "@/api/interfaces/domains.responses";
+import AddSubdomainForm from "@/components/domains/AddSubdomainForm.vue";
+import DomainVerification from "@/components/domains/DomainVerification.vue";
+import SubdomainStatistics from "@/components/domains/SubdomainStatistics.vue";
 import ExpiryList from "@/components/expiry/ExpiryList.vue";
 import ExpirySummary from "@/components/expiry/ExpirySummary.vue";
 import BaseButton from "@/components/ui/BaseButton.vue";
@@ -47,6 +50,7 @@ const { isPolling, start } = usePolling(
   fetchDomain,
   () =>
     isMissing.value ||
+    !!domain.value?.isVerificationPending ||
     (!isSearching &&
       !!domain.value &&
       !isNew(domain.value) &&
@@ -54,18 +58,20 @@ const { isPolling, start } = usePolling(
       domain.value.sslCertificates.every(isChecked))
 );
 
-onMounted(async () => {
+/** Called when there is something new to wait for */
+const reload = async () => {
   await fetchDomain();
   start();
-});
+};
 
 const refresh = async () => {
   if (await run(() => apiClient.post(`/domains/${id}/refresh`), "Checking the domain and its certificates.")) {
     isSearching = true;
-    await fetchDomain();
-    start();
+    await reload();
   }
 };
+
+onMounted(reload);
 
 const remove = async () => {
   if (await run(() => apiClient.delete(`/domains/${id}`), `${domain.value?.name} deleted.`)) {
@@ -79,7 +85,8 @@ const matching = computed(() => {
 });
 
 /** crt.sh returns also old and internal hostnames, which usually do not respond */
-const isUnknown = ({ expirationDate, lastCheckedAt }: SslCertificate) => !expirationDate && !!lastCheckedAt;
+const isUnknown = ({ expirationDate, lastCheckedAt, isManual }: SslCertificate) =>
+  !expirationDate && !!lastCheckedAt && !isManual;
 const unknownCount = computed(() => matching.value.filter(isUnknown).length);
 const areUnknownVisible = ref(false);
 
@@ -105,18 +112,28 @@ const toggleLabel = computed(() => {
     <PageHeader :title="domain.name">
       <template #before><RouterLink to="/domains">All domains</RouterLink></template>
       <template #actions>
-        <BaseButton variant="quiet" :loading="isPending" @click="refresh">Check now</BaseButton>
+        <BaseButton v-if="!domain.isVerificationPending" variant="quiet" :loading="isPending" @click="refresh"
+          >Check now</BaseButton
+        >
         <BaseButton variant="quiet" @click="deleteDialog?.open()">Delete</BaseButton>
       </template>
     </PageHeader>
+    <DomainVerification v-if="domain.isVerificationPending" :domain="domain" @verified="reload" />
     <ExpirySummary
+      v-else
       :expiration-date="domain.expirationDate"
       :last-checked-at="domain.lastCheckedAt"
       :created-at="domain.createdAt"
       :renewal-date="domain.renewalDate"
     />
 
-    <section>
+    <SubdomainStatistics
+      v-if="!domain.isVerificationPending"
+      :domain-name="domain.name"
+      :certificates="domain.sslCertificates"
+    />
+
+    <section v-if="!domain.isVerificationPending">
       <h2>SSL certificates</h2>
       <TextField
         v-if="domain.sslCertificates.length > SEARCH_THRESHOLD"
@@ -133,6 +150,7 @@ const toggleLabel = computed(() => {
       <BaseButton v-if="unknownCount" class="toggle" variant="quiet" @click="areUnknownVisible = !areUnknownVisible">
         {{ toggleLabel }}
       </BaseButton>
+      <AddSubdomainForm :domain-id="domain.id" :domain-name="domain.name" @added="reload" />
     </section>
 
     <ConfirmDialog

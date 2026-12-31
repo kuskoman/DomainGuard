@@ -48,15 +48,8 @@ const submit = async () => {
 @use "@/styles" as *;
 
 form {
-  display: grid;
-  grid-template-columns: minmax(0, 24rem) auto;
-  gap: space(2);
-  justify-content: start;
-  margin-bottom: space(10);
-}
+  @include inline-form;
 
-.button {
-  // aligned with the input below the label
-  margin-top: 1.75rem;
+  margin-bottom: space(10);
 }
 </style>

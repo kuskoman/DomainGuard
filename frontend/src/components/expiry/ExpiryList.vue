@@ -12,6 +12,8 @@ export interface ExpiryItem {
   expirationDate: string | null;
   lastCheckedAt: string | null;
   createdAt: string;
+  /** The domain is not checked until its ownership is verified */
+  isVerificationPending?: boolean;
   /** Why the last check failed */
   error?: string | null;
   to?: string;
@@ -19,7 +21,8 @@ export interface ExpiryItem {
 
 const { items, label } = defineProps<{ items: ExpiryItem[]; label: string }>();
 
-const getDetails = ({ expirationDate, lastCheckedAt, createdAt, error }: ExpiryItem) => {
+const getDetails = ({ expirationDate, lastCheckedAt, createdAt, error, isVerificationPending }: ExpiryItem) => {
+  if (isVerificationPending) return "Verify that you own it";
   if (error) return error;
   if (expirationDate) return formatDate(expirationDate);
   return lastCheckedAt ? "No expiration date found" : formatPendingCheck(createdAt);
