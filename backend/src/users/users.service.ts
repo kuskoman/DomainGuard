@@ -1,5 +1,5 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable, NotFoundException, BadRequestException, UnprocessableEntityException } from '@nestjs/common';
+import { Prisma, UserRole } from '@prisma/client';
 import { DbService } from '@src/lib/db/db.service';
 import { EncryptionService } from '@src/encryption/encryption.service';
 import { UserCustomCreateInput, UserCustomUpdateInput } from './users.interfaces';
@@ -69,6 +69,32 @@ export class UsersService {
       throw new NotFoundException(`User with id ${id} not found`);
     }
 
+    await this.sessionsService.deleteAllSessionsForUser(id);
     return this.db.user.delete({ where: { id } });
+  }
+
+  public async changePassword(id: string, sessionId: string, currentPassword: string, newPassword: string) {
+    await this.verifyPassword(id, currentPassword);
+
+    const passwordDigest = await this.encryptionService.hash(newPassword);
+    await this.db.user.update({ where: { id }, data: { passwordDigest } });
+    await this.sessionsService.deleteOtherSessionsForUser(id, sessionId);
+  }
+
+  public async deleteAccount(id: string, password: string) {
+    await this.verifyPassword(id, password);
+    return this.deleteUser(id);
+  }
+
+  public async updateRole(id: string, role: UserRole) {
+    return this.updateUser(id, { role });
+  }
+
+  private async verifyPassword(id: string, password: string) {
+    const user = await this.findUserById(id);
+    const isPasswordValid = await this.encryptionService.compare(password, user.passwordDigest);
+    if (!isPasswordValid) {
+      throw new UnprocessableEntityException('Invalid password');
+    }
   }
 }

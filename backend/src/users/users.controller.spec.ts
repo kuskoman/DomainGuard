@@ -12,10 +12,14 @@ describe(UsersController.name, () => {
     passwordDigest: 'digest',
     firstName: 'Test',
     lastName: null,
+    role: 'USER',
   };
   const usersServiceMock = {
     registerUser: jest.fn().mockResolvedValue({ user: testUser, accessToken: 'token' }),
     findUserById: jest.fn().mockResolvedValue(testUser),
+    updateUser: jest.fn().mockResolvedValue(testUser),
+    changePassword: jest.fn(),
+    deleteAccount: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -37,6 +41,7 @@ describe(UsersController.name, () => {
 
       expect(accessToken).toEqual('token');
       expect(user).toMatchObject({ id: testUser.id, email: testUser.email });
+      expect(user).not.toHaveProperty('passwordDigest');
       expect(usersServiceMock.registerUser).toHaveBeenCalledWith(registerDto);
     });
   });
@@ -48,7 +53,24 @@ describe(UsersController.name, () => {
         email: testUser.email,
         firstName: testUser.firstName,
         lastName: testUser.lastName,
+        role: 'USER',
       });
+    });
+
+    it('should update only names', async () => {
+      const updateDto = { firstName: 'Jan', lastName: 'Kowalski', role: 'ADMIN' };
+      await controller.update(testUser.id, updateDto);
+      expect(usersServiceMock.updateUser).toHaveBeenCalledWith(testUser.id, { firstName: 'Jan', lastName: 'Kowalski' });
+    });
+
+    it('should change the password', async () => {
+      await controller.changePassword('1', 'session', { currentPassword: 'old', newPassword: 'newPassword' });
+      expect(usersServiceMock.changePassword).toHaveBeenCalledWith('1', 'session', 'old', 'newPassword');
+    });
+
+    it('should delete the account', async () => {
+      await controller.deleteAccount('1', { password: 'testPassword' });
+      expect(usersServiceMock.deleteAccount).toHaveBeenCalledWith('1', 'testPassword');
     });
   });
 });

@@ -129,6 +129,14 @@ export class SessionsService {
     this.logger.log(`All sessions deleted for user ${userId}`);
   }
 
+  public async deleteOtherSessionsForUser(userId: string, currentSessionId: string) {
+    const currentSessionKey = this.getSessionKey(userId, currentSessionId);
+    const sessionKeys = await this.getAllSessionKeys(userId);
+    const otherSessionKeys = sessionKeys.filter((key) => key !== currentSessionKey);
+    await Promise.all(otherSessionKeys.map((key) => this.redisService.del(key)));
+    this.logger.log(`${otherSessionKeys.length} other sessions deleted for user ${userId}`);
+  }
+
   private async getAllSessionKeys(userId: string) {
     return await this.redisService.listKeys(`session:${userId}:*`);
   }

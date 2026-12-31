@@ -28,7 +28,7 @@ describe('Auth (e2e)', () => {
         .set('Authorization', `Bearer ${body.accessToken}`)
         .expect(200);
 
-      expect(me).toEqual({ id: body.user.id, email, firstName: null, lastName: null });
+      expect(me).toEqual({ id: body.user.id, email, firstName: null, lastName: null, role: 'USER' });
     });
 
     it('should reject an email that is already taken', async () => {
@@ -47,8 +47,7 @@ describe('Auth (e2e)', () => {
       await request(app.getHttpServer()).post('/api/users/register').send(payload).expect(400);
     });
 
-    // BUG: UsersController.register returns the raw database user instead of UserResponseDto
-    it.failing('should not expose the password digest', async () => {
+    it('should not expose the password digest', async () => {
       const { body } = await request(app.getHttpServer())
         .post('/api/users/register')
         .send({ email: uniqueEmail(), password: TEST_PASSWORD });

@@ -1,4 +1,4 @@
-import { User } from '@prisma/client';
+import { User, UserRole } from '@prisma/client';
 
 export class UserResponseDto {
   constructor(user: User) {
@@ -6,10 +6,12 @@ export class UserResponseDto {
     this.id = user.id;
     this.firstName = user.firstName;
     this.lastName = user.lastName;
+    this.role = user.role;
   }
 
   email: string;
   id: string;
   firstName: string | null;
   lastName: string | null;
+  role: UserRole;
 }

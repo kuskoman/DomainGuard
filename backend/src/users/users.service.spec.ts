@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service';
 import { DbService } from '@src/lib/db/db.service';
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, UnprocessableEntityException } from '@nestjs/common';
 import { PrismaPromise, User } from '@prisma/client';
 import { EncryptionService } from '@src/encryption/encryption.service';
 import { SessionsService } from '@src/sessions/sessions.service';
@@ -22,10 +22,13 @@ describe(UsersService.name, () => {
 
   const encryptionServiceMock = {
     hash: jest.fn(() => 'hashedPassword'),
+    compare: jest.fn(),
   };
 
   const sessionsServiceMock = {
     createSession: jest.fn(),
+    deleteAllSessionsForUser: jest.fn(),
+    deleteOtherSessionsForUser: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -143,6 +146,56 @@ describe(UsersService.name, () => {
       jest.spyOn(dbService.user, 'findUnique').mockResolvedValueOnce(null);
 
       await expect(service.deleteUser('1')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('changePassword', () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+      jest.spyOn(dbService.user, 'findUnique').mockResolvedValueOnce({ id: '1', passwordDigest: 'digest' } as User);
+    });
+
+    it('should save the new password and delete other sessions', async () => {
+      encryptionServiceMock.compare.mockResolvedValueOnce(true);
+
+      await service.changePassword('1', 'session-id', 'old', 'new');
+      expect(encryptionServiceMock.compare).toHaveBeenCalledWith('old', 'digest');
+      expect(dbService.user.update).toHaveBeenCalledWith({
+        where: { id: '1' },
+        data: { passwordDigest: 'hashedPassword' },
+      });
+      expect(sessionsServiceMock.deleteOtherSessionsForUser).toHaveBeenCalledWith('1', 'session-id');
+    });
+
+    it('should throw an error when current password is invalid', async () => {
+      encryptionServiceMock.compare.mockResolvedValueOnce(false);
+
+      await expect(service.changePassword('1', 'session-id', 'wrong', 'new')).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+      expect(dbService.user.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteAccount', () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+      jest.spyOn(dbService.user, 'findUnique').mockResolvedValue({ id: '1', passwordDigest: 'digest' } as User);
+    });
+
+    it('should delete the user with all sessions', async () => {
+      encryptionServiceMock.compare.mockResolvedValueOnce(true);
+
+      await service.deleteAccount('1', 'password');
+      expect(sessionsServiceMock.deleteAllSessionsForUser).toHaveBeenCalledWith('1');
+      expect(dbService.user.delete).toHaveBeenCalledWith({ where: { id: '1' } });
+    });
+
+    it('should throw an error when password is invalid', async () => {
+      encryptionServiceMock.compare.mockResolvedValueOnce(false);
+
+      await expect(service.deleteAccount('1', 'wrong')).rejects.toThrow(UnprocessableEntityException);
+      expect(dbService.user.delete).not.toHaveBeenCalled();
     });
   });
 });

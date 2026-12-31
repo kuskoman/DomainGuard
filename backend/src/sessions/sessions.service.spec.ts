@@ -242,4 +242,14 @@ describe(SessionsService.name, () => {
       expect(redisServiceMock.del).not.toHaveBeenCalled();
     });
   });
+
+  describe('deleteOtherSessionsForUser', () => {
+    it('should keep only the current session', async () => {
+      redisServiceMock.listKeys.mockResolvedValue(['session:testUserId:session1', 'session:testUserId:session2']);
+      redisServiceMock.del.mockClear();
+
+      await service.deleteOtherSessionsForUser('testUserId', 'session1');
+      expect(redisServiceMock.del.mock.calls).toEqual([['session:testUserId:session2']]);
+    });
+  });
 });
